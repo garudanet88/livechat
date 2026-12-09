@@ -1,0 +1,666 @@
+/* LiveChat Dashboard v2 */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const lc = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+
+/* ---------- ikon ---------- */
+const ICON = {
+  home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', pulse: 'M3 12h4l3-8 4 16 3-8h4', chat: 'M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z',
+  bell: 'M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0', search: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3',
+  help: 'M12 22a10 10 0 100-20 10 10 0 000 20zM9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01', inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.5-6.9A2 2 0 0016.8 4H7.2a2 2 0 00-1.7 1.1z',
+  eye: 'M2 12s4-8 10-8 10 8 10 8-4 8-10 8S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', contacts: 'M3 5h18v14H3zM8 11a2 2 0 100-4 2 2 0 000 4zM5 17c0-2 1.5-3 3-3s3 1 3 3M14 9h4M14 13h4',
+  chart: 'M3 3v18h18M7 15v3M12 9v9M17 5v13', bolt: 'M13 2L3 14h8l-1 8 10-12h-8z', code: 'M16 18l6-6-6-6M8 6l-6 6 6 6', keyboard: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10',
+  team: 'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM22 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8',
+  gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',
+  plus: 'M12 5v14M5 12h14', sun: 'M12 17a5 5 0 100-10 5 5 0 000 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  moon: 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z', send: 'M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z', clip: 'M21 11l-9 9a6 6 0 01-8-8l9-9a4 4 0 016 6l-9 9a2 2 0 01-3-3l8-8',
+  x: 'M18 6L6 18M6 6l12 12', check: 'M20 6L9 17l-5-5', up: 'M12 19V5M5 12l7-7 7 7', down: 'M12 5v14M19 12l-7 7-7-7', tup: 'M23 6l-9.5 9.5-5-5L1 18M17 6h6v6', tdown: 'M23 18l-9.5-9.5-5 5L1 6M17 18h6v-6',
+  clock: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2', globe: 'M12 22a10 10 0 100-20 10 10 0 000 20zM2 12h20M12 2a15 15 0 010 20 15 15 0 010-20',
+  monitor: 'M2 4h20v12H2zM8 20h8M12 16v4', phone: 'M7 2h10v20H7zM12 18h.01', logout: 'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9',
+  download: 'M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3', trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6',
+  tag: 'M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L2 12V2h10l8.6 8.6a2 2 0 010 2.8zM7 7h.01', edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z',
+  copy: 'M9 9h11v11H9zM5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1', menu: 'M3 12h18M3 6h18M3 18h18', star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3-6.2 3.3 1.2-6.8-5-4.9 6.9-1z',
+  tenant: 'M4 21V3h11v18M15 9h5v12M8 7h3M8 11h3M8 15h3', lock: 'M6 10V7a6 6 0 0112 0v3M5 10h14v11H5z', mega: 'M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1zM15 9a4 4 0 010 6M18 6a8 8 0 010 12',
+  bot: 'M5 8h14v11H5zM12 8V4M9 13h.01M15 13h.01', user: 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z', back: 'M19 12H5M12 19l-7-7 7-7',
+  msg: 'M4 4h16v16H4zM4 6l8 7 8-7', userplus: 'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM19 8v6M22 11h-6'
+};
+const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
+
+/* ---------- util ---------- */
+const WARNA = ['#1d4ed8', '#6d28d9', '#be185d', '#c2410c', '#0f766e', '#4d7c0f', '#b45309', '#0369a1'];
+const av = (nama, cls = '', st) => { const n = String(nama || '?').trim() || '?'; let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return `<span class="av ${cls}" style="background:${WARNA[h % 8]}">${esc(n[0])}${st ? `<i class="st ${st}"></i>` : ''}</span>`; };
+const tgl = v => new Date(Number(v)).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const jamS = v => new Date(Number(v)).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+const hariKey = ms => new Date(Number(ms)).toLocaleDateString('sv-SE');
+const tglPendek = k => new Date(k + 'T00:00:00').toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+const hariLabel = k => k === hariKey(Date.now()) ? 'Hari ini' : k === hariKey(Date.now() - 864e5) ? 'Kemarin' : new Date(k + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
+const durasi = ms => { const s = Math.max(0, Math.floor(ms / 1000)); if (s < 60) return s + ' dtk'; const m = Math.floor(s / 60); if (m < 60) return m + ' mnt ' + (s % 60) + ' dtk'; return Math.floor(m / 60) + ' j ' + (m % 60) + ' mnt'; };
+const seriesHari = n => Array.from({ length: n }, (_, i) => hariKey(Date.now() - (n - 1 - i) * 864e5));
+const fileId = u => (String(u).match(/\/d\/([\w-]+)/) || [])[1];
+const nm = c => c.nama && c.nama !== 'Pengunjung' ? c.nama : (c.vid || 'Pengunjung');
+const rata = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+
+/* ---------- state ---------- */
+let session = lc.get('lc_s'), user = null, data = {}, live = [], stats = [], presence = {}, pref = 'online', versi = '', halaman = 'dashboard', aktif = null, pesan = [], pesanStr = '';
+let timer, hbTimer, tab = 'semua', cari = '', liveSeries = [], liveTs = 0, rentang = 'live', rentangLap = 7, tabOto = 'bot', tabKontak = '', modeKirim = 'balas', acts = {}, statsStr = '', flagStats = false, riwayat = [], pwaPrompt = null;
+let tema = lc.get('lc_tema') || 'dark', suara = lc.get('lc_suara') !== '0';
+document.documentElement.dataset.tema = tema;
+
+const muat = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+async function api(action, p = {}) {
+  let j;
+  const body = { action, session, ...p };
+  if (IS_PREVIEW) { if (!window.previewApi) await muat('preview.js'); j = await previewApi(action, body); }
+  else j = await (await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })).json();
+  if (!j.ok) { if (j.error === 'SESI_HABIS') { keluar(); throw new Error('Sesi habis, silakan masuk lagi.'); } throw new Error(j.error); }
+  return j.data;
+}
+function toast(m) { const d = document.createElement('div'); d.textContent = m; $('#toast').appendChild(d); setTimeout(() => d.remove(), 3500); }
+const coba = async fn => { try { await fn(); } catch (e) { toast(e.message); } };
+
+/* ---------- modal, popover ---------- */
+const tutupModal = () => $('#modal')?.remove();
+function modal(html, lebar) {
+  tutupModal();
+  const m = document.createElement('div'); m.id = 'modal';
+  m.innerHTML = `<div class="box card ${lebar ? 'w' : ''}" role="dialog" aria-modal="true">${html}</div>`;
+  document.body.appendChild(m);
+  m.addEventListener('mousedown', e => { if (e.target === m) m.remove(); });
+  setTimeout(() => ($('input:not([type=hidden]),textarea,select', m) || $('button', m))?.focus(), 30);
+  return m;
+}
+function tanya(msg, ok = 'Ya, lanjutkan') {
+  return new Promise(res => {
+    const m = modal(`<h1>Konfirmasi</h1><p>${esc(msg)}</p><div class="row"><button class="p" id="ya">${esc(ok)}</button><button id="tdk">Batal</button></div>`);
+    $('#ya', m).onclick = () => { m.remove(); res(true); }; $('#tdk', m).onclick = () => { m.remove(); res(false); };
+  });
+}
+const tutupPop = () => { const p = $('#pop'); p.hidden = true; p.innerHTML = ''; };
+function pop(anchor, html) {
+  const p = $('#pop'); p.innerHTML = html; p.hidden = false; p.dataset.a = anchor.id || '';
+  const r = anchor.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
+  let x = r.right + 8, y = r.top;
+  if (x + w > innerWidth - 8) x = Math.max(8, r.right - w);
+  if (innerWidth <= 700) { x = Math.max(8, innerWidth - w - 8); y = r.bottom + 6; }
+  if (y + h > innerHeight - 8) y = Math.max(8, innerHeight - h - 8);
+  p.style.left = x + 'px'; p.style.top = y + 'px';
+}
+document.addEventListener('mousedown', e => { const p = $('#pop'); if (!p.hidden && !e.target.closest('#pop') && !e.target.closest('[data-pop]')) tutupPop(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (!$('#pop').hidden) tutupPop(); else if ($('#modal')) tutupModal(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && user) { e.preventDefault(); cariModal(); }
+});
+
+/* ---------- form ---------- */
+function fieldHtml([n, l, t = 'text', v = '', opt, hint]) {
+  const h = hint ? `<span class="hint">${hint}</span>` : '';
+  if (t === 'cek') return `<label class="cek"><input type="checkbox" name="${n}" ${v ? 'checked' : ''}>${l}</label>`;
+  if (t === 'area') return `<label>${l}<textarea name="${n}" rows="3">${esc(v)}</textarea>${h}</label>`;
+  if (t === 'pilih') return `<label>${l}<select name="${n}">${opt.map(([k, x]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>${h}</label>`;
+  if (t === 'multi') { const a = String(v || '').split(','); return `<fieldset style="border:0;padding:0;margin:0 0 12px"><legend class="b s" style="padding:0;margin-bottom:6px">${l}</legend>${opt.length ? opt.map(([k, x]) => `<label class="cek"><input type="checkbox" name="${n}" value="${esc(k)}" ${a.includes(k) ? 'checked' : ''}>${esc(x)}</label>`).join('') : '<span class="mu s">Belum ada pilihan.</span>'}${h}</fieldset>`; }
+  return `<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" ${t === 'number' ? 'inputmode="numeric"' : ''}>${h}</label>`;
+}
+function ambilForm(f, fields) {
+  const out = {};
+  fields.forEach(([n, , t]) => { out[n] = t === 'cek' ? f.elements[n].checked : t === 'multi' ? $$(`[name=${n}]:checked`, f).map(x => x.value).join(',') : f.elements[n].value; });
+  return out;
+}
+function form(title, fields, simpan, opt = {}) {
+  const m = modal(`<h1>${esc(title)}</h1><form>${fields.map(fieldHtml).join('')}<div class="row"><button class="p">${opt.ok || 'Simpan'}</button>${opt.wajib ? '' : '<button type="button" class="batal">Batal</button>'}</div></form>`);
+  if (!opt.wajib) { $('.batal', m).onclick = () => m.remove(); m.onmousedown = e => { if (e.target === m) m.remove(); }; } else m.onmousedown = null;
+  $('form', m).onsubmit = async e => {
+    e.preventDefault(); const f = e.target, btn = $('.p', f); btn.disabled = true;
+    try { await simpan(ambilForm(f, fields)); m.remove(); } catch (x) { toast(x.message); btn.disabled = false; }
+  };
+}
+function formPassword(wajib) {
+  form(wajib ? 'Ganti password awal' : 'Ganti password', [['lama', 'Password lama', 'password'], ['baru', 'Password baru (minimal 8 karakter)', 'password']], async d => {
+    await api('password', d); toast('Password diganti');
+    if (wajib) { user.wajibGanti = ''; await masuk(); }
+  }, { wajib });
+}
+
+/* ---------- login ---------- */
+async function layarLogin() {
+  clearTimeout(timer); clearInterval(hbTimer);
+  $('#app').innerHTML = `<div class="login"><div class="card"><div class="logo">${ic('chat', 'l')}</div><h1 style="text-align:center;margin-bottom:16px">Masuk ke LiveChat</h1><form>
+  <label>Username<input name="username" autocomplete="username" required></label>
+  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+  <label><span id="soal">Captcha</span><input name="captcha" inputmode="numeric" required autocomplete="off"></label>
+  <button class="p">Masuk</button></form>
+  ${IS_PREVIEW ? '<p class="mu s">Mode preview. Super admin: admin / admin123. Admin perusahaan: owner / admin123. Agen: peserta / peserta123. <a href="demo.html" target="_blank" rel="noopener">Buka demo widget</a></p>' : ''}</div></div>`;
+  let cp;
+  const baru = () => coba(async () => { cp = await api('captcha'); $('#soal').textContent = 'Berapa ' + cp.soal + '?'; });
+  await baru();
+  $('form').onsubmit = async e => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), btn = $('button', e.target); btn.disabled = true;
+    try {
+      const r = await api('login', { ...f, captchaId: cp.id });
+      session = r.session; lc.set('lc_s', session); user = r.user; await masuk();
+    } catch (x) { toast(x.message); btn.disabled = false; e.target.captcha.value = ''; baru(); }
+  };
+}
+function keluar() { session = null; user = null; data = {}; aktif = null; versi = ''; live = []; stats = []; lc.set('lc_s', null); tutupModal(); tutupPop(); layarLogin(); }
+async function masuk() {
+  if (user.wajibGanti) return formPassword(true);
+  pref = user.presensi || 'online';
+  await sinkron(true); kerangka();
+  if (!location.hash) location.hash = '#/' + (user.role === 'superadmin' ? 'tenant' : 'dashboard');
+  tampil(); jadwal(); heartbeat(); hbTimer = setInterval(heartbeat, 30000);
+}
+const heartbeat = () => { if (session && user.role !== 'superadmin') api('hb', {}).catch(() => {}); };
+
+/* ---------- sinkronisasi ---------- */
+const unreadTotal = () => (data.convs || []).reduce((n, c) => n + Number(c.unread || 0), 0);
+const unreadConvs = () => (data.convs || []).filter(c => Number(c.unread) > 0);
+async function sinkron(paksa) {
+  const r = await api('sync', { versi: paksa ? '' : versi });
+  const lama = unreadTotal();
+  live = r.live || []; presence = r.presence || {};
+  const sj = JSON.stringify(r.stats || []); flagStats = sj !== statsStr; statsStr = sj; stats = r.stats || [];
+  catatLive();
+  let berubah = false;
+  if (!r.sama) { versi = r.versi; data = r.data; berubah = true; }
+  if (!paksa && unreadTotal() > lama) notif();
+  return berubah;
+}
+function catatLive() {
+  if (Date.now() - liveTs < 9000 && liveSeries.length) return;
+  liveTs = Date.now(); liveSeries.push(live.length); if (liveSeries.length > 60) liveSeries.shift();
+}
+function notif() {
+  const c = unreadConvs().sort((a, b) => b.diperbarui - a.diperbarui)[0];
+  toast('Pesan baru' + (c ? ' dari ' + nm(c) : ''));
+  if (suara) bunyi();
+  if (document.hidden && window.Notification && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification('LiveChat', { body: 'Pesan baru' + (c ? ' dari ' + nm(c) : ''), icon: 'icon-192.png' })).catch(() => {});
+}
+function bunyi() { try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); g.gain.value = .06; o.connect(g); g.connect(a.destination); o.frequency.value = 880; o.start(); o.stop(a.currentTime + .15); } catch (e) {} }
+function jadwal() {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    if (!session) return;
+    try { const b = await sinkron(); await perbarui(b); } catch (e) { console.warn(e.message); }
+    if (session) jadwal();
+  }, document.hidden ? 20000 : 4000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && session) { clearTimeout(timer); jadwal(); } });
+const sedangMengetik = () => { const a = document.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && $('main')?.contains(a); };
+async function perbarui(berubah) {
+  badges();
+  if (halaman === 'inbox') { if (berubah) { if (aktif) await muatPesan(); gambarInbox(); } }
+  else if (halaman === 'dashboard') { if (berubah || flagStats) HAL.dashboard($('main')); else updateLive(); }
+  else if (halaman === 'visitors') gambarVisitors();
+  else if (berubah && !$('#modal') && !sedangMengetik() && !['widgetedit', 'pengaturan'].includes(halaman)) tampil(true);
+}
+
+/* ---------- kerangka ---------- */
+const MENU = {
+  superadmin: [['tenant', 'Perusahaan', 'tenant'], ['pengaturan', 'Pengaturan', 'gear']],
+  admin: [['dashboard', 'Dashboard', 'home'], ['inbox', 'Chat', 'inbox'], ['visitors', 'Pengunjung', 'eye'], ['kontak', 'Kontak', 'contacts'], ['laporan', 'Laporan', 'chart'], ['otomasi', 'Otomasi', 'bolt'], ['widget', 'Widget', 'code'], ['cepat', 'Shortcut', 'keyboard'], ['tim', 'Tim', 'team'], ['pengaturan', 'Pengaturan', 'gear']],
+  agen: [['dashboard', 'Dashboard', 'home'], ['inbox', 'Chat', 'inbox'], ['visitors', 'Pengunjung', 'eye'], ['kontak', 'Kontak', 'contacts'], ['laporan', 'Laporan', 'chart'], ['cepat', 'Shortcut', 'keyboard'], ['pengaturan', 'Pengaturan', 'gear']]
+};
+const JUDUL = Object.fromEntries(Object.values(MENU).flat().map(([k, n]) => [k, n]));
+JUDUL.widgetedit = 'Editor Widget';
+const aktifMenu = h => h === 'widgetedit' ? 'widget' : h;
+function kerangka() {
+  const sa = user.role === 'superadmin', menu = MENU[user.role];
+  const bw = ['dashboard', 'inbox', 'visitors', 'kontak'];
+  $('#app').innerHTML = `<div class="app">
+  <aside class="railA" aria-label="Pintasan">
+    ${sa ? '' : `<button class="rb" data-go="dashboard" data-tip="Dashboard" aria-label="Dashboard">${ic('home')}</button>
+    <button class="rb" data-go="visitors" data-tip="Pengunjung live" aria-label="Pengunjung live">${ic('pulse')}</button>
+    <button class="rb" data-go="inbox" data-tip="Chat" aria-label="Chat">${ic('chat')}<i class="badge" data-b="chat" hidden></i></button>
+    <button class="rb" id="bell" data-pop data-tip="Notifikasi" aria-label="Notifikasi">${ic('bell')}<i class="badge" data-b="chat" hidden></i></button>`}
+    <span class="grow"></span>
+    ${sa ? '' : `<button class="rb" id="bcari" data-tip="Cari (Ctrl+K)" aria-label="Cari">${ic('search')}</button>
+    <button class="rb" id="bbantu" data-tip="Bantuan" aria-label="Bantuan">${ic('help')}</button>`}
+    <button class="rb" id="bav" data-pop aria-label="Akun saya" style="width:40px;height:40px">${av(user.nama, '', sa ? '' : pref)}</button>
+  </aside>
+  <aside class="railB" aria-label="Menu utama">
+    <div class="logo">${ic('chat')}</div>
+    ${menu.map(([k, n, i]) => `<button class="rb" data-go="${k}" data-tip="${n}" aria-label="${n}">${ic(i)}</button>`).join('')}
+    ${user.role === 'admin' ? `<span class="grow"></span><button class="rb" id="bplus" data-pop data-tip="Tambah cepat" aria-label="Tambah cepat">${ic('plus')}</button>` : ''}
+  </aside>
+  <div class="content">
+    <header class="mtop"><h1 id="mjudul"></h1>${sa ? '' : `<button class="rb" id="mbell" data-pop aria-label="Notifikasi">${ic('bell')}<i class="badge" data-b="chat" hidden></i></button>`}<button class="rb" id="mav" data-pop aria-label="Akun saya">${av(user.nama, 's')}</button></header>
+    <main id="main"></main>
+  </div></div>
+  <nav class="bottom" aria-label="Navigasi">${(sa ? menu : menu.filter(m => bw.includes(m[0]))).map(([k, n, i]) => `<button data-go="${k}" aria-label="${n}">${ic(i)}<span>${n}</span>${k === 'inbox' ? '<i class="badge" data-b="chat" hidden></i>' : ''}</button>`).join('')}${sa ? '' : `<button id="bmenu" aria-label="Menu lainnya">${ic('menu')}<span>Menu</span></button>`}</nav>`;
+  document.body.onclick = e => { const g = e.target.closest('[data-go]'); if (g) { tutupPop(); go(g.dataset.go); } };
+  $('#bav').onclick = $('#mav').onclick = e => menuAkun(e.currentTarget);
+  $('#bell') && ($('#bell').onclick = $('#mbell').onclick = e => menuBell(e.currentTarget));
+  $('#bcari') && ($('#bcari').onclick = cariModal); $('#bbantu') && ($('#bbantu').onclick = bantuan);
+  $('#bplus') && ($('#bplus').onclick = e => pop(e.currentTarget, `<button data-go="widgetedit/baru">${ic('code', 's')} Widget baru</button><button data-x="agen">${ic('userplus', 's')} Tambah agen</button><button data-x="cepat">${ic('keyboard', 's')} Balasan cepat</button><button data-x="trigger">${ic('bolt', 's')} Trigger proaktif</button><button data-x="bot">${ic('bot', 's')} Aturan bot</button>`));
+  $('#bmenu') && ($('#bmenu').onclick = () => { const m = modal(`<h1>Menu</h1><div class="grid" style="grid-template-columns:1fr 1fr">${menu.map(([k, n, i]) => `<button data-go="${k}" style="flex-direction:column;padding:16px">${ic(i, 'l')}${n}</button>`).join('')}</div>`); m.onclick = e => { if (e.target.closest('[data-go]')) m.remove(); }; });
+  $('#pop').onclick = e => {
+    const x = e.target.closest('[data-x]')?.dataset.x; if (x) { tutupPop(); aksiCepat(x); }
+    const s = e.target.closest('[data-st]')?.dataset.st; if (s) { tutupPop(); ubahStatus(s); }
+    const t = e.target.closest('[data-gt]'); if (t) { tutupPop(); gantiTema(); }
+    const c = e.target.closest('[data-conv]')?.dataset.conv; if (c) { tutupPop(); go('inbox', c); }
+    if (e.target.closest('#plogout')) { tutupPop(); coba(async () => { await api('logout'); keluar(); }); }
+    if (e.target.closest('[data-go]')) tutupPop();
+  };
+}
+function aksiCepat(x) {
+  if (x === 'agen') { go('tim'); setTimeout(() => acts.agenBaru?.(), 60); }
+  else if (x === 'cepat') { go('cepat'); setTimeout(() => acts.baru?.(), 60); }
+  else if (x === 'trigger') { go('otomasi'); tabOto = 'trigger'; setTimeout(() => { tampil(true); acts.baru?.(); }, 60); }
+  else if (x === 'bot') { go('otomasi'); tabOto = 'bot'; setTimeout(() => { tampil(true); acts.baru?.(); }, 60); }
+}
+function menuAkun(a) {
+  const sa = user.role === 'superadmin', st = [['online', 'Online'], ['away', 'Away'], ['offline', 'Offline']];
+  pop(a, `<div class="it row">${av(user.nama, '', sa ? '' : pref)}<div><div class="b">${esc(user.nama)}</div><div class="mu s">${esc(user.role)}</div></div></div>
+  ${sa ? '' : st.map(([k, n]) => `<button data-st="${k}"><span class="dotl ${k}"></span>${n}${pref === k ? ' ' + ic('check', 's') : ''}</button>`).join('')}
+  <button data-gt>${ic(tema === 'dark' ? 'sun' : 'moon', 's')} Tema ${tema === 'dark' ? 'terang' : 'gelap'}</button><button data-go="pengaturan">${ic('gear', 's')} Pengaturan</button><button id="plogout">${ic('logout', 's')} Keluar</button>`);
+}
+function menuBell(a) {
+  const l = unreadConvs().sort((x, y) => y.diperbarui - x.diperbarui).slice(0, 6);
+  pop(a, `<div class="it b">Notifikasi</div>${l.map(c => `<button data-conv="${esc(c.id)}">${av(nm(c), 's')}<span style="min-width:0"><span class="b">${esc(nm(c))}</span><br><span class="mu s">${esc(c.pesanAkhir)}</span></span></button>`).join('') || '<div class="it mu">Tidak ada pesan baru.</div>'}`);
+}
+async function ubahStatus(s) { pref = s; const a = $('#bav .st'); if (a) a.className = 'st ' + s; await coba(() => api('hb', { status: s })); toast('Status: ' + s); }
+function gantiTema() { tema = tema === 'dark' ? 'light' : 'dark'; lc.set('lc_tema', tema); document.documentElement.dataset.tema = tema; $('meta[name=theme-color]').content = tema === 'dark' ? '#0f0f11' : '#f4f4f5'; if (halaman === 'pengaturan') tampil(true); }
+function badges() {
+  const n = unreadConvs().length;
+  $$('[data-b=chat]').forEach(b => { b.hidden = !n; b.textContent = n > 9 ? '9+' : n; });
+  document.title = (n ? `(${n}) ` : '') + 'LiveChat Dashboard';
+  $$('.railA [data-go],.railB [data-go],.bottom [data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === aktifMenu(halaman)));
+  const st = $('#bav .st'); if (st) st.className = 'st ' + pref;
+}
+
+/* ---------- navigasi ---------- */
+const rute = () => { const [h, a] = location.hash.replace(/^#\/?/, '').split('/'); return { h: h || '', a: a || '' }; };
+const go = (h, a) => { const t = '#/' + h + (a ? '/' + a : ''); if (location.hash === t) tampil(true); else location.hash = t; };
+window.addEventListener('hashchange', () => { if (user) { tutupPop(); tampil(); } });
+function tampil(paksa) {
+  let { h, a } = rute();
+  const ok = MENU[user.role].some(m => m[0] === h) || (h === 'widgetedit' && user.role === 'admin');
+  if (!ok) h = user.role === 'superadmin' ? 'tenant' : 'dashboard';
+  const lama = halaman; halaman = h;
+  if (h === 'inbox') { if (a && a !== aktif) { aktif = a; pesanStr = ''; muatPesan().then(() => gambarInbox()); } else if (!a && lama !== 'inbox') aktif = null; }
+  $('#mjudul').textContent = JUDUL[h] || '';
+  badges(); acts = {};
+  HAL[h]($('main'));
+  if (!paksa && lama !== h) $('.content').scrollTop = 0;
+}
+function bindActs(el) { el.onclick = e => { const b = e.target.closest('[data-a]'); if (b && acts[b.dataset.a]) coba(() => acts[b.dataset.a](b.dataset.id, b, e)); }; }
+
+/* ---------- grafik ---------- */
+const niceMax = v => v <= 10 ? 10 : Math.ceil(v / 5) * 5;
+function gridSvg() { return Array.from({ length: 6 }, (_, i) => `<line x1="0" x2="100" y1="${i * 20}" y2="${i * 20}" stroke="var(--bd)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`).join(''); }
+function yLabels(mx) { return Array.from({ length: 6 }, (_, i) => `<span class="gy" style="bottom:${i * 20}%">${Math.round(mx / 5 * i * 10) / 10}</span>`).join(''); }
+function grafikGaris(seri, labelX, tips, judul, extra = '') {
+  const mx = niceMax(Math.max(0, ...seri.flatMap(s => s.vals))), n = Math.max(...seri.map(s => s.vals.length));
+  const X = i => n < 2 ? 0 : i / (n - 1) * 100, Y = v => 100 - v / mx * 100;
+  const garis = seri.map(s => { const pts = s.vals.map((v, i) => `${X(i).toFixed(2)},${Y(v).toFixed(2)}`).join(' '); return `<polygon points="0,100 ${pts} ${X(s.vals.length - 1).toFixed(2)},100" fill="${s.warna}" opacity=".13"/><polyline points="${pts}" fill="none" stroke="${s.warna}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`; }).join('');
+  const hit = tips ? tips.map((t, i) => `<rect x="${(X(i) - 50 / n).toFixed(2)}" y="0" width="${(100 / n).toFixed(2)}" height="100" fill="transparent"><title>${esc(t)}</title></rect>`).join('') : '';
+  return `<div class="ch" role="img" aria-label="${esc(judul)}">${yLabels(mx)}<svg viewBox="0 0 100 100" preserveAspectRatio="none">${gridSvg()}${garis}${hit}</svg>${extra}<div class="gx">${labelX.map(l => `<span>${esc(l)}</span>`).join('')}</div></div>${seri.length > 1 ? `<div class="leg">${seri.map(s => `<span><i style="background:${s.warna}"></i>${esc(s.nama)}</span>`).join('')}</div>` : ''}`;
+}
+function grafikBar(seri, labelX, tips, judul) {
+  const n = seri[0].vals.length, tot = Array.from({ length: n }, (_, i) => seri.reduce((a, s) => a + s.vals[i], 0)), mx = niceMax(Math.max(0, ...tot));
+  const bars = Array.from({ length: n }, (_, i) => `<div class="bc" title="${esc(tips[i])}">${seri.map(s => `<i style="height:${s.vals[i] / mx * 100}%;background:${s.warna}"></i>`).join('')}</div>`).join('');
+  return `<div class="ch" role="img" aria-label="${esc(judul)}">${yLabels(mx)}<svg viewBox="0 0 100 100" preserveAspectRatio="none">${gridSvg()}</svg><div class="bars">${bars}</div><div class="gx">${labelX.map(l => `<span>${esc(l)}</span>`).join('')}</div></div><div class="leg">${seri.map(s => `<span><i style="background:${s.warna}"></i>${esc(s.nama)}</span>`).join('')}</div>`;
+}
+const ujiLabel = ks => { const f = tglPendek(ks[0]), m = tglPendek(ks[Math.floor(ks.length / 2)]), l = tglPendek(ks[ks.length - 1]); return [f, m, l]; };
+
+/* ---------- statistik ---------- */
+const dijawab = c => !!c.agenId;
+const terlewat = c => !c.agenId && (c.status === 'closed' || Date.now() - Number(c.dibuat) > 10 * 60000);
+const statMap = () => Object.fromEntries(stats.map(s => [s.tanggal, s]));
+function chatHarian() { const m = {}; (data.convs || []).forEach(c => { const k = hariKey(c.dibuat), x = m[k] = m[k] || { ans: 0, miss: 0, tot: 0 }; x.tot++; if (dijawab(c)) x.ans++; else if (terlewat(c)) x.miss++; }); return m; }
+function trend(now, prev, balik) {
+  const pct = prev ? (now - prev) / prev * 100 : (now ? 100 : 0), naik = balik ? pct <= 0 : pct >= 0;
+  return `<span class="${naik ? 'up' : 'down'}" style="display:inline-flex;gap:4px;align-items:center">${ic(pct >= 0 ? 'tup' : 'tdown', 's')}${Math.abs(pct).toFixed(1)}%</span>`;
+}
+function ud(arr) { let u = 0, d = 0; for (let i = 1; i < arr.length; i++) { if (arr[i] > arr[i - 1]) u++; else if (arr[i] < arr[i - 1]) d++; } return `<div class="ud">7 hari terakhir <span class="up">${ic('up')}${u}</span><span class="down">${ic('down')}${d}</span></div>`; }
+
+/* ---------- halaman ---------- */
+const kepala = (t, aksi = '') => `<div class="head"><h1>${t}</h1><div class="row">${aksi}</div></div>`;
+const kosong = (t, i = 'inbox') => `<div class="empty">${ic(i, 'l')}<p>${t}</p></div>`;
+const namaWidget = id => (data.widgets.find(w => w.id === id) || {}).nama || '-';
+const namaAgen = id => (data.team.find(u => u.id === id) || {}).nama || '';
+async function segarkan() { await sinkron(true); }
+
+function liveGrafikHtml() {
+  if (rentang === 'live') {
+    const v = liveSeries.length > 1 ? liveSeries : [live.length, live.length], ada = v.some(x => x > 0);
+    return grafikGaris([{ vals: v, warna: 'var(--up)', nama: 'Live' }], ['10 mnt lalu', '5 mnt', 'Sekarang'], null, 'Pengunjung live 10 menit terakhir', ada ? '' : `<div class="vazio">${ic('pulse', 'l')}<b>Belum ada pengunjung live</b><span class="s">Pasang widget agar pengunjung muncul di sini.</span></div>`);
+  }
+  const n = Number(rentang), ks = seriesHari(n), sm = statMap(), v = ks.map(k => (sm[k] || {}).visitors || 0), w = ks.map(k => (sm[k] || {}).views || 0);
+  return grafikGaris([{ vals: v, warna: 'var(--up)', nama: 'Pengunjung' }, { vals: w, warna: '#60a5fa', nama: 'Tampilan halaman' }], ujiLabel(ks), ks.map((k, i) => `${tglPendek(k)}: ${v[i]} pengunjung, ${w[i]} tampilan`), 'Pengunjung dan tampilan halaman', v.some(x => x) || w.some(x => x) ? '' : `<div class="vazio">${ic('chart', 'l')}<b>Belum ada data</b></div>`);
+}
+function updateLive() { const n = $('#liveN'); if (n) { n.textContent = live.length; $('#liveChart').innerHTML = liveGrafikHtml(); } }
+
+const HAL = {
+  dashboard(el) {
+    const sm = statMap(), hk = seriesHari(8), ch = chatHarian(), hi = hk[7], kem = hk[6];
+    const vv = hk.map(k => (sm[k] || {}).visitors || 0), pv = hk.map(k => (sm[k] || {}).views || 0), an = hk.map(k => (ch[k] || {}).ans || 0), ms = hk.map(k => (ch[k] || {}).miss || 0);
+    const conv = data.convs, now = Date.now(), w7 = conv.filter(c => now - c.dibuat < 7 * 864e5), p7 = conv.filter(c => now - c.dibuat >= 7 * 864e5 && now - c.dibuat < 14 * 864e5);
+    const pers = (a, b) => b ? Math.round(a / b * 1000) / 10 : 0;
+    const senti = l => { const r = l.filter(c => c.rating); return pers(r.filter(c => Number(c.rating) >= 4).length, r.length); };
+    const v7 = vv.slice(1).reduce((a, b) => a + b, 0), vp = hk.map(k => (sm[k] || {}).visitors || 0);
+    const rows = [['Sentimen positif', senti(w7), senti(p7)], ['Keterlibatan', pers(w7.length, vv.slice(1).reduce((a, b) => a + b, 0)), pers(p7.length, 1)], ['Ketersediaan', pers(w7.filter(dijawab).length, w7.length), pers(p7.filter(dijawab).length, p7.length)]];
+    const hist = [...conv].sort((a, b) => b.diperbarui - a.diperbarui).slice(0, 8);
+    const adm = user.role === 'admin';
+    const tips = [
+      adm && ['linear-gradient(135deg,#7c3aed,#2563eb)', 'code', 'Pasang widget di website Anda', 'Buat widget, atur tampilan, lalu tempel satu baris kode di website mana pun.', 'Buka Widget', 'widget'],
+      ['linear-gradient(135deg,#059669,#0d9488)', 'mega', 'Sapa pengunjung secara proaktif', 'Lihat siapa yang sedang membuka website Anda dan mulai chat lebih dulu.', 'Lihat pengunjung', 'visitors'],
+      adm && ['linear-gradient(135deg,#d97706,#dc2626)', 'bolt', 'Otomatiskan balasan', 'Bot kata kunci menjawab pertanyaan umum, trigger menyapa pengunjung otomatis.', 'Buka Otomasi', 'otomasi'],
+      ['linear-gradient(135deg,#db2777,#7c3aed)', 'phone', 'Pasang sebagai aplikasi', 'Install dashboard di HP atau desktop agar terbuka seperti aplikasi.', 'Cara pasang', 'pwa']
+    ].filter(Boolean);
+    el.innerHTML = `<div class="dg">
+    <section class="card sc live"><div class="top"><span class="ibox">${ic('pulse')}</span><div><div class="mu">Pengunjung Live</div><div class="big" id="liveN">${live.length}</div></div><span class="grow"></span><select id="rng" aria-label="Rentang grafik"><option value="live">Live sekarang</option><option value="7">7 hari</option><option value="30">30 hari</option></select></div><div id="liveChart">${liveGrafikHtml()}</div></section>
+    <section class="card sc"><header>${ic('contacts')} Pengunjung</header><div class="bd"><div class="mu">Hari ini</div><div class="big">${vv[7]}</div>${trend(vv[7], vv[6])}${ud(vv)}</div></section>
+    <section class="card sc"><header>${ic('chat')} Chat</header><div class="bd"><div class="two"><div><div class="mu">Dijawab</div><div class="big">${an[7]}</div>${trend(an[7], an[6])}</div><div><div class="mu">Terlewat</div><div class="big">${ms[7]}</div>${trend(ms[7], ms[6], true)}</div></div>${ud(an)}</div></section>
+    <section class="card sc"><header>${ic('eye')} Tampilan Halaman</header><div class="bd"><div class="mu">Hari ini</div><div class="big">${pv[7]}</div>${trend(pv[7], pv[6])}${ud(pv)}</div></section>
+    <section class="card sc"><header>${ic('chart')} Laporan <a href="#/laporan" class="grow s" style="text-align:right">Selengkapnya</a></header><div class="bd">${rows.map(([n, a, b]) => `<div class="rep"><span>${n}</span><b class="${a >= b ? 'up' : 'down'}">${ic(a >= b ? 'tup' : 'tdown', 's')}${a.toFixed(1)}%</b></div>`).join('')}<div class="mu s">7 hari terakhir dibanding 7 hari sebelumnya</div></div></section>
+    <section class="card sc hist"><header>${ic('clock')} Riwayat Chat</header>${hist.length ? `<div class="tabel stack scroll"><table><thead><tr><th>Pengunjung</th><th>Agen</th><th>Waktu</th></tr></thead><tbody>${hist.map(c => `<tr data-a="buka" data-id="${esc(c.id)}"><td data-l="Pengunjung"><div class="vis">${av(nm(c), 's')}<span>${esc(nm(c))}</span></div></td><td data-l="Agen">${dijawab(c) ? `<div class="vis">${av(namaAgen(c.agenId), 's')}<span>${esc(namaAgen(c.agenId))}</span></div>` : '<span class="mu">Belum ditangani</span>'}</td><td data-l="Waktu">${tgl(c.diperbarui)}</td></tr>`).join('')}</tbody></table></div>` : kosong('Belum ada percakapan.')}</section>
+    <section class="card sc latest"><header>${ic('mega')} Yang terbaru</header><div class="scroll">${tips.map(t => `<div class="ltl"><div class="tile" style="background:${t[0]}">${ic(t[1], 'l')}</div><div><b>${t[2]}</b><p>${t[3]}</p><button data-a="tip" data-id="${t[5]}">${t[4]}</button></div></div>`).join('')}</div></section></div>`;
+    $('#rng').value = rentang; $('#rng').onchange = e => { rentang = e.target.value; updateLive(); };
+    acts.buka = id => go('inbox', id);
+    acts.tip = id => id === 'pwa' ? infoPwa() : go(id);
+    bindActs(el);
+  },
+
+  inbox(el) {
+    el.innerHTML = `<div class="inbox ${aktif ? 'buka' : ''}">
+    <section class="card lst"><div class="sh"><input id="cari" type="search" placeholder="Cari chat..." aria-label="Cari chat" value="${esc(cari)}"></div><div class="tabs" id="tabsI"></div><div class="items" id="list"></div></section>
+    <section class="card chat"><header id="kepala"></header><div class="msgs" id="msgs" aria-live="polite"></div>
+      <form class="compose" id="comp"><div class="slash" id="slash" hidden></div>
+        <div class="seg" role="tablist"><button type="button" data-m="balas" class="on">Balas</button><button type="button" data-m="note">Catatan internal</button></div>
+        <textarea id="isi" placeholder="Tulis balasan... (ketik / untuk balasan cepat)" aria-label="Isi pesan"></textarea>
+        <div class="bar"><div class="row"><label class="g" style="margin:0"><span class="rb" style="display:inline-grid;place-items:center;cursor:pointer" title="Lampirkan file">${ic('clip')}</span><input type="file" id="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"></label><span id="fn" class="mu s"></span></div><button class="p" id="kirim">${ic('send', 's')} Kirim</button></div></form></section>
+    <aside class="card info" id="info"></aside></div>`;
+    $('#cari').oninput = e => { cari = e.target.value; gambarInbox(); };
+    $('#list').onclick = e => { const b = e.target.closest('.itm'); if (b) go('inbox', b.dataset.id); };
+    $('#tabsI').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.t; gambarInbox(); } };
+    el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { modeKirim = b.dataset.m; $$('[data-m]').forEach(x => x.classList.toggle('on', x === b)); $('#comp').classList.toggle('note', modeKirim === 'note'); $('#isi').placeholder = modeKirim === 'note' ? 'Catatan hanya terlihat oleh tim...' : 'Tulis balasan... (ketik / untuk balasan cepat)'; });
+    $('#file').onchange = e => { const f = e.target.files[0]; $('#fn').textContent = f ? f.name : ''; };
+    $('#isi').oninput = e => slash(e.target.value);
+    $('#isi').onkeydown = e => {
+      if (e.key === 'Tab' && !$('#slash').hidden) { e.preventDefault(); $('#slash button')?.click(); }
+      else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#comp').requestSubmit(); }
+    };
+    $('#slash').onclick = e => { const b = e.target.closest('button'); if (b) { $('#isi').value = b.dataset.t; $('#slash').hidden = true; $('#isi').focus(); } };
+    $('#comp').onsubmit = e => {
+      e.preventDefault();
+      const f = $('#file').files[0], isi = $('#isi').value.trim(), btn = $('#kirim');
+      if (!aktif || (!isi && !f)) return;
+      btn.disabled = true;
+      coba(async () => {
+        pesan = await api('reply', { convId: aktif, isi, internal: modeKirim === 'note', file: f ? await bacaFile(f) : null });
+        $('#isi').value = ''; $('#file').value = ''; $('#fn').textContent = ''; await segarkan(); pesanStr = ''; gambarInbox();
+      }).finally(() => btn.disabled = false);
+    };
+    $('#kepala').onclick = e => {
+      const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k;
+      const c = data.convs.find(x => x.id === aktif); if (!c) return;
+      const ubah = async p => { await api('updateConv', { convId: aktif, ...p }); await segarkan(); gambarInbox(); };
+      if (k === 'back') go('inbox');
+      else if (k === 'status') coba(() => ubah({ status: c.status === 'closed' ? 'open' : 'closed' }));
+      else if (k === 'ambil') coba(() => ubah({ ambil: true }));
+      else if (k === 'tag') form('Tag percakapan', [['tag', 'Tag', 'text', c.tag, null, 'Contoh: pelanggan, komplain, tanya harga']], d => ubah(d));
+      else if (k === 'transkrip') transkrip(c);
+      else if (k === 'hapus') coba(async () => { if (!await tanya('Hapus percakapan ini beserta semua pesannya?', 'Hapus')) return; await api('deleteConv', { convId: aktif }); go('inbox'); aktif = null; await segarkan(); gambarInbox(); });
+    };
+    $('#kepala').onchange = e => { if (e.target.id === 'asg') coba(async () => { await api('updateConv', { convId: aktif, agenId: e.target.value }); await segarkan(); gambarInbox(); }); };
+    pesanStr = ''; gambarInbox();
+  },
+
+  visitors(el) {
+    el.innerHTML = kepala('Pengunjung', `<span class="chip ok" id="vc"></span>`) + `<div class="card tabel stack" id="vt"></div><div class="head" style="margin-top:22px"><h2>Riwayat pengunjung</h2><button id="rr">Muat ulang</button></div><div class="card tabel stack" id="vh"></div>`;
+    acts.pro = id => { const v = live.find(x => x.id === id); if (!v) return toast('Pengunjung sudah offline.'); modalProaktif(v); };
+    acts.chat = id => go('inbox', id);
+    bindActs(el);
+    $('#rr').onclick = () => coba(muatRiwayat);
+    gambarVisitors(); coba(muatRiwayat);
+  },
+
+  kontak(el) {
+    const peta = {};
+    [...data.convs].sort((a, b) => a.diperbarui - b.diperbarui).forEach(c => { const k = c.email || c.vid || c.id, o = peta[k] || { n: 0 }; peta[k] = { ...c, n: o.n + 1 }; });
+    const all = Object.values(peta).sort((a, b) => b.diperbarui - a.diperbarui);
+    el.innerHTML = kepala('Kontak', `<button id="csv">${ic('download', 's')} Ekspor CSV</button>`) + `<div class="mb"><input id="kq" type="search" placeholder="Cari nama atau email..." aria-label="Cari kontak" value="${esc(tabKontak)}"></div><div class="card tabel stack" id="kt"></div>`;
+    const gambar = () => {
+      const q = tabKontak.toLowerCase(), l = all.filter(c => (c.nama + c.email + c.vid).toLowerCase().includes(q));
+      $('#kt').innerHTML = l.length ? `<table><thead><tr><th>Nama</th><th>Email</th><th>Chat</th><th>Perangkat</th><th>Terakhir</th></tr></thead><tbody>${l.map(c => `<tr data-a="buka" data-id="${esc(c.id)}"><td data-l="Nama"><div class="vis">${av(nm(c), 's')}<span>${esc(nm(c))}</span></div></td><td data-l="Email">${esc(c.email || '-')}</td><td data-l="Chat">${c.n}</td><td data-l="Perangkat">${esc(c.ua || '-')}</td><td data-l="Terakhir">${tgl(c.diperbarui)}</td></tr>`).join('')}</tbody></table>` : kosong('Belum ada kontak.', 'contacts');
+    };
+    gambar();
+    $('#kq').oninput = e => { tabKontak = e.target.value; gambar(); };
+    acts.buka = id => go('inbox', id); bindActs(el);
+    $('#csv').onclick = () => unduhCsv('kontak.csv', ['Nama', 'Email', 'Jumlah chat', 'Perangkat', 'Terakhir'], all.map(c => [nm(c), c.email, c.n, c.ua, new Date(Number(c.diperbarui)).toISOString()]));
+  },
+
+  laporan(el) {
+    const n = rentangLap, ks = seriesHari(n), set = new Set(ks), sm = statMap(), conv = data.convs.filter(c => set.has(hariKey(c.dibuat))), ch = chatHarian();
+    const ans = conv.filter(dijawab), miss = conv.filter(terlewat), resp = ans.map(c => Number(c.responMs)).filter(x => x > 0), rt = conv.filter(c => c.rating).map(c => Number(c.rating));
+    const vis = ks.reduce((a, k) => a + ((sm[k] || {}).visitors || 0), 0), vw = ks.reduce((a, k) => a + ((sm[k] || {}).views || 0), 0);
+    const kpi = [['Total chat', conv.length], ['Dijawab', ans.length], ['Terlewat', miss.length], ['Respon pertama (rata-rata)', resp.length ? durasi(rata(resp)) : '-'], ['Rating (rata-rata)', rt.length ? rata(rt).toFixed(1) + ' / 5' : '-'], ['Pengunjung', vis], ['Tampilan halaman', vw]];
+    const dist = [5, 4, 3, 2, 1].map(s => [s, rt.filter(x => x === s).length]), mxd = Math.max(1, ...dist.map(d => d[1]));
+    const agen = data.team.map(u => { const l = conv.filter(c => c.agenId === u.id), r = l.map(c => Number(c.responMs)).filter(x => x > 0), q = l.filter(c => c.rating).map(c => Number(c.rating)); return [u, l.length, r.length ? durasi(rata(r)) : '-', q.length ? rata(q).toFixed(1) : '-']; }).filter(a => a[1]);
+    const hal = {}; conv.forEach(c => { const k = c.halaman || '/'; hal[k] = (hal[k] || 0) + 1; });
+    const topHal = Object.entries(hal).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    el.innerHTML = kepala('Laporan', `<div class="seg"><button data-r="7" class="${n === 7 ? 'on' : ''}">7 hari</button><button data-r="30" class="${n === 30 ? 'on' : ''}">30 hari</button></div><button id="csv">${ic('download', 's')} Ekspor chat</button>`) +
+      `<div class="grid mb" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${kpi.map(([a, b]) => `<div class="card kpi"><div class="mu s">${a}</div><div class="n">${b}</div></div>`).join('')}</div>
+      <div class="two mb" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+      <section class="card sc"><header>${ic('chat')} Chat per hari</header><div style="padding-top:16px">${grafikBar([{ nama: 'Dijawab', warna: 'var(--up)', vals: ks.map(k => (ch[k] || {}).ans || 0) }, { nama: 'Terlewat', warna: 'var(--down)', vals: ks.map(k => (ch[k] || {}).miss || 0) }, { nama: 'Menunggu', warna: '#a1a1aa', vals: ks.map(k => Math.max(0, ((ch[k] || {}).tot || 0) - ((ch[k] || {}).ans || 0) - ((ch[k] || {}).miss || 0))) }], ujiLabel(ks), ks.map(k => `${tglPendek(k)}: ${(ch[k] || {}).tot || 0} chat`), 'Chat per hari')}</div></section>
+      <section class="card sc"><header>${ic('eye')} Pengunjung dan tampilan halaman</header><div style="padding-top:16px">${grafikGaris([{ vals: ks.map(k => (sm[k] || {}).visitors || 0), warna: 'var(--up)', nama: 'Pengunjung' }, { vals: ks.map(k => (sm[k] || {}).views || 0), warna: '#60a5fa', nama: 'Tampilan halaman' }], ujiLabel(ks), ks.map(k => `${tglPendek(k)}: ${(sm[k] || {}).visitors || 0} pengunjung`), 'Pengunjung dan tampilan halaman')}</div></section></div>
+      <div class="two mb" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+      <section class="card sc"><header>${ic('star')} Distribusi rating</header><div class="bd">${dist.map(([s, c]) => `<div class="row" style="margin:8px 0"><span style="width:72px;white-space:nowrap">${s} bintang</span><div style="flex:1;background:var(--card2);border-radius:99px;height:10px;overflow:hidden"><div style="width:${c / mxd * 100}%;height:100%;background:var(--warn)"></div></div><b style="width:28px;text-align:right">${c}</b></div>`).join('')}</div></section>
+      <section class="card sc"><header>${ic('globe')} Halaman asal chat</header><div class="bd">${topHal.map(([h, c]) => `<div class="rep"><span style="overflow-wrap:anywhere">${esc(h)}</span><b>${c}</b></div>`).join('') || '<span class="mu">Belum ada data.</span>'}</div></section></div>
+      <section class="card sc"><header>${ic('team')} Performa agen</header>${agen.length ? `<div class="tabel stack"><table><thead><tr><th>Agen</th><th>Chat ditangani</th><th>Respon pertama</th><th>Rating</th></tr></thead><tbody>${agen.map(([u, a, b, c]) => `<tr><td data-l="Agen"><div class="vis">${av(u.nama, 's', presence[u.id] || '')}<span>${esc(u.nama)}</span></div></td><td data-l="Chat">${a}</td><td data-l="Respon">${b}</td><td data-l="Rating">${c}</td></tr>`).join('')}</tbody></table></div>` : kosong('Belum ada chat yang ditangani pada periode ini.', 'team')}</section>
+      <p class="mu s">Laporan dihitung dari ${data.convs.length} chat terbaru yang dimuat (maksimal 500). Chat "terlewat" adalah chat tanpa balasan agen yang sudah ditutup atau menunggu lebih dari 10 menit.</p>`;
+    $$('[data-r]', el).forEach(b => b.onclick = () => { rentangLap = Number(b.dataset.r); tampil(true); });
+    $('#csv').onclick = () => unduhCsv('chat.csv', ['ID', 'Pengunjung', 'Email', 'Halaman', 'Agen', 'Status', 'Rating', 'Respon pertama (detik)', 'Dibuat'], conv.map(c => [c.id, nm(c), c.email, c.halaman, namaAgen(c.agenId), c.status, c.rating, c.responMs > 0 ? Math.round(c.responMs / 1000) : '', new Date(Number(c.dibuat)).toISOString()]));
+  },
+
+  otomasi(el) {
+    el.innerHTML = kepala('Otomasi') + `<div class="card"><div class="tabs"><button data-t="bot" class="${tabOto === 'bot' ? 'on' : ''}">Bot kata kunci</button><button data-t="trigger" class="${tabOto === 'trigger' ? 'on' : ''}">Trigger proaktif</button></div><div class="pad" id="oto"></div></div>`;
+    $$('[data-t]', el).forEach(b => b.onclick = () => { tabOto = b.dataset.t; tampil(true); });
+    const o = $('#oto');
+    const wOpt = [['', 'Semua widget'], ...data.widgets.map(w => [w.id, w.nama])];
+    if (tabOto === 'bot') {
+      o.innerHTML = `<div class="head"><p class="mu" style="margin:0;max-width:640px">Bot membalas otomatis bila pesan pengunjung mengandung salah satu kata kunci. Pisahkan beberapa kata dengan koma.</p><button class="p" data-a="baru">${ic('plus', 's')} Tambah aturan</button></div>` +
+        (data.bots.length ? `<div class="tabel stack"><table><thead><tr><th>Kata kunci</th><th>Balasan</th><th>Widget</th><th>Status</th><th></th></tr></thead><tbody>${data.bots.map(b => `<tr><td data-l="Kata kunci">${esc(b.kata)}</td><td data-l="Balasan">${esc(b.balasan)}</td><td data-l="Widget">${b.widgetId ? esc(namaWidget(b.widgetId)) : 'Semua'}</td><td data-l="Status"><span class="chip ${b.aktif ? 'ok' : ''}">${b.aktif ? 'Aktif' : 'Mati'}</span></td><td><button data-a="edit" data-id="${esc(b.id)}" aria-label="Edit">${ic('edit', 's')}</button> <button class="d" data-a="hapus" data-id="${esc(b.id)}" aria-label="Hapus">${ic('trash', 's')}</button></td></tr>`).join('')}</tbody></table></div>` : kosong('Belum ada aturan bot.', 'bot'));
+      const f = (b = { aktif: '1' }) => form('Aturan bot', [['kata', 'Kata kunci (pisahkan koma)', 'text', b.kata], ['balasan', 'Balasan otomatis', 'area', b.balasan], ['widgetId', 'Widget', 'pilih', b.widgetId || '', wOpt], ['aktif', 'Aktif', 'cek', b.aktif]], async d => { await api('saveBot', { data: { ...d, id: b.id } }); await segarkan(); tampil(true); toast('Tersimpan'); });
+      acts.baru = () => f(); acts.edit = id => f(data.bots.find(b => b.id === id)); acts.hapus = id => hapus('bot', id);
+    } else {
+      o.innerHTML = `<div class="head"><p class="mu" style="margin:0;max-width:640px">Trigger memunculkan sapaan di pojok widget setelah pengunjung berada di halaman tertentu selama beberapa detik. Cocok untuk halaman produk atau harga.</p><button class="p" data-a="baru">${ic('plus', 's')} Tambah trigger</button></div>` +
+        (data.triggers.length ? `<div class="tabel stack"><table><thead><tr><th>Nama</th><th>URL mengandung</th><th>Jeda</th><th>Pesan</th><th>Status</th><th></th></tr></thead><tbody>${data.triggers.map(t => `<tr><td data-l="Nama">${esc(t.nama)}</td><td data-l="URL">${esc(t.url || 'Semua halaman')}</td><td data-l="Jeda">${esc(t.jeda)} dtk</td><td data-l="Pesan">${esc(t.pesan)}</td><td data-l="Status"><span class="chip ${t.aktif ? 'ok' : ''}">${t.aktif ? 'Aktif' : 'Mati'}</span></td><td><button data-a="edit" data-id="${esc(t.id)}" aria-label="Edit">${ic('edit', 's')}</button> <button class="d" data-a="hapus" data-id="${esc(t.id)}" aria-label="Hapus">${ic('trash', 's')}</button></td></tr>`).join('')}</tbody></table></div>` : kosong('Belum ada trigger.', 'mega'));
+      const f = (t = { aktif: '1', jeda: 10 }) => form('Trigger proaktif', [['nama', 'Nama', 'text', t.nama], ['url', 'URL mengandung (kosong = semua halaman)', 'text', t.url, null, 'Contoh: /produk'], ['jeda', 'Muncul setelah (detik)', 'number', t.jeda], ['pesan', 'Pesan sapaan', 'area', t.pesan], ['widgetId', 'Widget', 'pilih', t.widgetId || '', wOpt], ['aktif', 'Aktif', 'cek', t.aktif]], async d => { await api('saveTrigger', { data: { ...d, id: t.id } }); await segarkan(); tampil(true); toast('Tersimpan'); });
+      acts.baru = () => f(); acts.edit = id => f(data.triggers.find(t => t.id === id)); acts.hapus = id => hapus('trigger', id);
+    }
+    bindActs(el);
+  },
+
+  widget(el) {
+    el.innerHTML = kepala('Widget', `<button class="p" data-a="baru">${ic('plus', 's')} Buat widget</button>`) + (data.widgets.length ? `<div class="grid">${data.widgets.map(w => `<div class="card pad"><div class="row between"><div class="row"><span style="width:14px;height:14px;border-radius:50%;background:${esc(w.warna)}"></span><b>${esc(w.nama)}</b></div><span class="chip ${w.aktif ? 'ok' : ''}">${w.aktif ? 'Aktif' : 'Nonaktif'}</span></div><p class="mu s">${esc(w.jamBuka)}-${esc(w.jamTutup)} · posisi ${esc(w.posisi)} · ${data.convs.filter(c => c.widgetId === w.id).length} chat</p><div class="row"><button class="p" data-a="edit" data-id="${esc(w.id)}">${ic('edit', 's')} Edit & kode</button><button class="d" data-a="hapus" data-id="${esc(w.id)}" aria-label="Hapus">${ic('trash', 's')}</button></div></div>`).join('')}</div>` : `<div class="card">${kosong('Belum ada widget. Buat widget pertama Anda.', 'code')}</div>`);
+    acts.baru = () => go('widgetedit', 'baru'); acts.edit = id => go('widgetedit', id); acts.hapus = id => hapus('widget', id);
+    bindActs(el);
+  },
+
+  widgetedit(el) {
+    const id = rute().a, baru = id === 'baru';
+    const DEF = { nama: '', judul: 'Chat dengan kami', warna: '#15803d', posisi: 'kanan', sapaan: 'Halo! Ada yang bisa kami bantu?', pesanOffline: 'Kami sedang offline. Tinggalkan pesan dan email Anda, kami akan membalas secepatnya.', jamBuka: '08:00', jamTutup: '17:00', hari: '1,2,3,4,5,6', domain: '', prechat: 'opsional', lampiran: '1', modeOnline: 'keduanya', pelacakan: '1', aktif: '1' };
+    const w = baru ? { ...DEF } : { ...data.widgets.find(x => x.id === id) };
+    if (!baru && !w.id) return go('widget');
+    const hr = (w.hari || '0,1,2,3,4,5,6').split(','), HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    const kode = () => `<script src="${new URL('widget.js', location.href).href}" data-widget-id="${w.id}" data-api="${IS_PREVIEW ? 'preview' : GAS_URL}" async><\/script>`;
+    el.innerHTML = kepala(baru ? 'Widget baru' : 'Edit widget', `<button data-go="widget">${ic('back', 's')} Kembali</button>`) + `<div class="ed"><div>
+    <form id="wf" class="card pad">
+      <div class="two"><label>Nama widget (internal)<input name="nama" value="${esc(w.nama)}" required></label><label>Judul di header chat<input name="judul" value="${esc(w.judul)}"></label></div>
+      <label>Sapaan saat online<textarea name="sapaan" rows="2">${esc(w.sapaan)}</textarea></label>
+      <label>Pesan saat offline<textarea name="pesanOffline" rows="2">${esc(w.pesanOffline)}</textarea></label>
+      <label>Warna utama<span class="hint">Teks otomatis menyesuaikan agar terbaca.</span><div class="row"><input type="color" name="warna" value="${esc(w.warna)}"><span class="sw">${['#15803d', '#1d4ed8', '#6d28d9', '#be185d', '#c2410c', '#0f766e', '#111827'].map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Warna ${c}"></button>`).join('')}</span></div></label>
+      <div class="two"><label>Posisi<select name="posisi"><option value="kanan" ${w.posisi === 'kanan' ? 'selected' : ''}>Kanan bawah</option><option value="kiri" ${w.posisi === 'kiri' ? 'selected' : ''}>Kiri bawah</option></select></label>
+      <label>Form nama & email<select name="prechat"><option value="opsional" ${w.prechat === 'opsional' ? 'selected' : ''}>Opsional</option><option value="wajib" ${w.prechat === 'wajib' ? 'selected' : ''}>Wajib diisi</option><option value="tidak" ${w.prechat === 'tidak' ? 'selected' : ''}>Tidak ditampilkan</option></select></label></div>
+      <div class="two"><label>Jam buka<input type="time" name="jamBuka" value="${esc(w.jamBuka)}"></label><label>Jam tutup<input type="time" name="jamTutup" value="${esc(w.jamTutup)}"></label></div>
+      <fieldset style="border:0;padding:0;margin:0 0 12px"><legend class="b s" style="padding:0;margin-bottom:6px">Hari kerja</legend><div class="days">${HARI.map((h, i) => `<label class="cek"><input type="checkbox" name="hari" value="${i}" ${hr.includes(String(i)) ? 'checked' : ''}>${h}</label>`).join('')}</div></fieldset>
+      <label>Status online ditentukan oleh<select name="modeOnline"><option value="keduanya" ${w.modeOnline === 'keduanya' ? 'selected' : ''}>Jam kerja dan ada agen online (disarankan)</option><option value="jadwal" ${w.modeOnline === 'jadwal' ? 'selected' : ''}>Hanya jam kerja</option><option value="agen" ${w.modeOnline === 'agen' ? 'selected' : ''}>Hanya ada agen online</option></select></label>
+      <label>Domain yang diizinkan<input name="domain" value="${esc(w.domain)}" placeholder="contoh.com, toko.contoh.com"><span class="hint">Kosongkan untuk mengizinkan semua domain. Subdomain ikut diizinkan.</span></label>
+      <label class="cek"><input type="checkbox" name="lampiran" ${w.lampiran ? 'checked' : ''}>Izinkan pengunjung mengirim gambar/PDF</label>
+      <label class="cek"><input type="checkbox" name="pelacakan" ${w.pelacakan ? 'checked' : ''}>Lacak pengunjung live dan tampilan halaman</label>
+      <label class="cek"><input type="checkbox" name="aktif" ${w.aktif ? 'checked' : ''}>Widget aktif</label>
+      <div class="row"><button class="p">Simpan widget</button><button type="button" data-go="widget">Batal</button></div></form>
+      ${baru ? '' : `<section class="card pad" style="margin-top:12px"><h2>Kode pemasangan</h2><p class="mu s">Tempel sebelum penutup &lt;/body&gt;. Di Blogger: Tata Letak, Tambah Gadget, HTML/JavaScript. Di WordPress: plugin penyisip kode header/footer.</p><pre id="kode">${esc(kode())}</pre><div class="row"><button class="p" id="salin">${ic('copy', 's')} Salin kode</button>${IS_PREVIEW ? '<a href="demo.html" target="_blank" rel="noopener">Coba di halaman demo</a>' : ''}</div></section>`}</div>
+    <aside><div class="pvwrap" aria-label="Pratinjau widget"><div class="pvbrowser"></div><div class="pvp" id="pvp"><div class="h" id="pvh"><span class="av" id="pva" style="background:#ffffff33"></span><div><b id="pvt"></b><div class="s">Online</div></div></div><div class="bd"><i id="pvs"></i><i class="me">Halo, mau tanya produk</i></div><div class="ft">Tulis pesan...</div></div><div class="pvf" id="pvf">${ic('chat', 'l')}</div></div></aside></div>`;
+    const f = $('#wf');
+    const lum = hex => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.62 ? '#111827' : '#fff'; };
+    const pv = () => {
+      const c = f.warna.value, t = lum(c);
+      $('#pvh').style.cssText = `background:${c};color:${t}`; $('#pva').textContent = (f.nama.value || 'C')[0].toUpperCase(); $('#pva').style.color = t;
+      $('#pvt').textContent = f.judul.value || f.nama.value || 'Chat'; $('#pvs').textContent = f.sapaan.value;
+      const kiri = f.posisi.value === 'kiri'; $('#pvp').style.cssText = kiri ? 'left:32px' : 'right:32px'; $('#pvf').style.cssText = `background:${c};color:${t};${kiri ? 'left:32px' : 'right:32px'}`;
+    };
+    pv(); f.oninput = pv; f.onchange = pv;
+    $$('[data-c]', f).forEach(b => b.onclick = () => { f.warna.value = b.dataset.c; pv(); });
+    if ($('#salin')) $('#salin').onclick = () => navigator.clipboard.writeText(kode()).then(() => toast('Kode disalin'), () => toast('Salin manual dari kotak kode'));
+    f.onsubmit = e => {
+      e.preventDefault(); const btn = $('.p', f); btn.disabled = true;
+      coba(async () => {
+        const d = { id: baru ? undefined : id, nama: f.nama.value, judul: f.judul.value, sapaan: f.sapaan.value, pesanOffline: f.pesanOffline.value, warna: f.warna.value, posisi: f.posisi.value, prechat: f.prechat.value, jamBuka: f.jamBuka.value, jamTutup: f.jamTutup.value, hari: $$('[name=hari]:checked', f).map(x => x.value).join(','), modeOnline: f.modeOnline.value, domain: f.domain.value, lampiran: f.lampiran.checked, pelacakan: f.pelacakan.checked, aktif: f.aktif.checked };
+        const r = await api('saveWidget', { data: d }); await segarkan(); toast('Widget tersimpan'); if (baru) go('widgetedit', r.id);
+      }).finally(() => btn.disabled = false);
+    };
+  },
+
+  cepat(el) {
+    el.innerHTML = kepala('Balasan cepat', `<button class="p" data-a="baru">${ic('plus', 's')} Tambah</button>`) + `<p class="mu">Di kolom balasan, ketik <b>/</b> lalu nama shortcut untuk menyisipkan balasan.</p>` + `<div class="card tabel stack">${data.quick.length ? `<table><thead><tr><th>Shortcut</th><th>Isi</th><th></th></tr></thead><tbody>${data.quick.map(q => `<tr><td data-l="Shortcut"><b>/${esc(q.shortcut)}</b></td><td data-l="Isi">${esc(q.isi)}</td><td><button data-a="edit" data-id="${esc(q.id)}" aria-label="Edit">${ic('edit', 's')}</button> <button class="d" data-a="hapus" data-id="${esc(q.id)}" aria-label="Hapus">${ic('trash', 's')}</button></td></tr>`).join('')}</tbody></table>` : kosong('Belum ada balasan cepat.', 'keyboard')}</div>`;
+    const f = (q = {}) => form('Balasan cepat', [['shortcut', 'Shortcut (tanpa /)', 'text', q.shortcut], ['isi', 'Isi balasan', 'area', q.isi]], async d => { await api('saveQuick', { data: { ...d, id: q.id } }); await segarkan(); tampil(true); toast('Tersimpan'); });
+    acts.baru = () => f(); acts.edit = id => f(data.quick.find(q => q.id === id)); acts.hapus = id => hapus('quick', id);
+    bindActs(el);
+  },
+
+  tim(el) {
+    const ags = data.users;
+    el.innerHTML = kepala('Tim', `<button class="p" data-a="agenBaru">${ic('userplus', 's')} Tambah agen</button>`) + `<div class="card tabel stack"><table><thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Widget</th><th>Status</th><th></th></tr></thead><tbody>${ags.map(u => `<tr><td data-l="Nama"><div class="vis">${av(u.nama, 's', presence[u.id] || '')}<span>${esc(u.nama)}</span></div></td><td data-l="Username">${esc(u.username)}</td><td data-l="Peran">${esc(u.role)}</td><td data-l="Widget">${u.widgets ? esc(u.widgets.split(',').map(namaWidget).join(', ')) : 'Semua'}</td><td data-l="Status"><span class="chip ${u.status === 'aktif' ? 'ok' : 'bad'}">${esc(u.status)}</span> <span class="mu s">${presence[u.id] || 'offline'}</span></td><td><button data-a="edit" data-id="${esc(u.id)}" aria-label="Edit">${ic('edit', 's')}</button></td></tr>`).join('')}</tbody></table></div>`;
+    const f = u => form(u ? 'Edit agen' : 'Tambah agen', [
+      ...(u ? [] : [['username', 'Username']]), ['nama', 'Nama', 'text', u?.nama], ['password', u ? 'Password baru (kosongkan bila tetap)' : 'Password (minimal 8 karakter)', 'password'],
+      ['widgets', 'Widget yang ditangani', 'multi', u?.widgets || '', data.widgets.map(w => [w.id, w.nama]), 'Tidak dicentang = semua widget'],
+      ...(u && u.id !== user.id ? [['status', 'Status akun', 'pilih', u.status, [['aktif', 'Aktif'], ['nonaktif', 'Nonaktif']]]] : [])
+    ], async d => { await api('saveUser', { data: { ...d, id: u?.id } }); await segarkan(); tampil(true); toast('Tersimpan'); });
+    acts.agenBaru = () => f(); acts.edit = id => f(ags.find(u => u.id === id));
+    bindActs(el);
+  },
+
+  pengaturan(el) {
+    const sa = user.role === 'superadmin', t = data.tenant;
+    el.innerHTML = kepala('Pengaturan') + `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+    <section class="card pad"><h2>Profil</h2><form id="pf" style="margin-top:10px"><label>Nama<input name="nama" value="${esc(user.nama)}" required></label><p class="mu s">Username: ${esc(user.username)} · Peran: ${esc(user.role)}</p><div class="row"><button class="p">Simpan</button><button type="button" id="pw">${ic('lock', 's')} Ganti password</button></div></form></section>
+    <section class="card pad"><h2>Tampilan & notifikasi</h2><div style="margin-top:10px"><div class="row mb"><span>Tema</span><div class="seg"><button data-t="dark" class="${tema === 'dark' ? 'on' : ''}">${ic('moon', 's')} Gelap</button><button data-t="light" class="${tema === 'light' ? 'on' : ''}">${ic('sun', 's')} Terang</button></div></div>
+    <label class="cek"><input type="checkbox" id="snd" ${suara ? 'checked' : ''}>Bunyi saat ada pesan baru</label><div class="row"><button id="ntf">${ic('bell', 's')} Aktifkan notifikasi desktop</button><button id="pwa">${ic('phone', 's')} Pasang aplikasi</button></div></div></section>
+    ${sa ? '' : `<section class="card pad"><h2>Perusahaan</h2><form id="cf" style="margin-top:10px"><p><b>${esc(t.nama)}</b><br><span class="mu s">Paket ${esc(t.paket)} · aktif sampai ${tgl(t.aktifSampai)} · maks. ${esc(t.maxWidget)} widget, ${esc(t.maxAgen)} user</span></p>${user.role === 'admin' ? `<label>Email notifikasi chat baru<input type="email" name="email" value="${esc(t.email)}" placeholder="nama@perusahaan.com"><span class="hint">Setiap chat baru dikirim ke email ini (ada kuota harian Google).</span></label><button class="p">Simpan</button>` : ''}</form></section>`}
+    </div>`;
+    $('#pf').onsubmit = e => { e.preventDefault(); coba(async () => { await api('saveProfile', { nama: e.target.nama.value }); user.nama = e.target.nama.value; toast('Tersimpan'); }); };
+    $('#pw').onclick = () => formPassword(false);
+    $$('[data-t]', el).forEach(b => b.onclick = () => { if (tema !== b.dataset.t) gantiTema(); });
+    $('#snd').onchange = e => { suara = e.target.checked; lc.set('lc_suara', suara ? '1' : '0'); if (suara) bunyi(); };
+    $('#ntf').onclick = () => window.Notification ? Notification.requestPermission().then(p => toast(p === 'granted' ? 'Notifikasi aktif' : 'Notifikasi tidak diizinkan')) : toast('Browser tidak mendukung notifikasi');
+    $('#pwa').onclick = infoPwa;
+    if ($('#cf')) $('#cf').onsubmit = e => { e.preventDefault(); if (user.role !== 'admin') return; coba(async () => { await api('saveCompany', { email: e.target.email.value }); await segarkan(); toast('Tersimpan'); }); };
+  },
+
+  tenant(el) {
+    const ts = data.tenants;
+    el.innerHTML = kepala('Perusahaan penyewa', `<button class="p" data-a="baru">${ic('plus', 's')} Tambah perusahaan</button>`) + `<div class="card tabel stack">${ts.length ? `<table><thead><tr><th>Nama</th><th>Paket</th><th>Aktif sampai</th><th>Batas</th><th>Status</th><th></th></tr></thead><tbody>${ts.map(t => { const exp = Number(t.aktifSampai) < Date.now(); return `<tr><td data-l="Nama"><b>${esc(t.nama)}</b><br><span class="mu s">${esc(t.email)}</span></td><td data-l="Paket">${esc(t.paket)}</td><td data-l="Aktif sampai">${tgl(t.aktifSampai)}</td><td data-l="Batas">${esc(t.maxWidget)} widget, ${esc(t.maxAgen)} user</td><td data-l="Status"><span class="chip ${exp || t.status !== 'aktif' ? 'bad' : 'ok'}">${exp ? 'kedaluwarsa' : esc(t.status)}</span></td><td><button data-a="edit" data-id="${esc(t.id)}">Kelola</button></td></tr>`; }).join('')}</tbody></table>` : kosong('Belum ada perusahaan.', 'tenant')}</div>`;
+    const f = t => form(t ? 'Kelola perusahaan' : 'Tambah perusahaan', [
+      ['nama', 'Nama perusahaan', 'text', t?.nama], ['email', 'Email notifikasi', 'email', t?.email], ['paket', 'Paket', 'text', t?.paket || 'Basic'],
+      ['maxWidget', 'Maks. widget', 'number', t?.maxWidget || 2], ['maxAgen', 'Maks. user', 'number', t?.maxAgen || 3],
+      ['tambahHari', t ? 'Perpanjang (hari)' : 'Masa aktif (hari)', 'number', t ? 0 : 30], ['status', 'Status', 'pilih', t?.status || 'aktif', [['aktif', 'Aktif'], ['suspend', 'Suspend']]],
+      ...(t ? [] : [['username', 'Username admin perusahaan'], ['password', 'Password awal (minimal 8 karakter)', 'password']])
+    ], async d => { await api('saveTenant', { data: { ...d, id: t?.id } }); await segarkan(); tampil(true); toast('Tersimpan'); });
+    acts.baru = () => f(); acts.edit = id => f(ts.find(t => t.id === id));
+    bindActs(el);
+  }
+};
+
+/* ---------- inbox ---------- */
+async function muatPesan() { if (aktif) pesan = await api('messages', { convId: aktif }); }
+function labelStatus(c) { return c.status === 'closed' ? '<span class="chip">Selesai</span>' : dijawab(c) ? '<span class="chip ok">Ditangani</span>' : '<span class="chip warn">Menunggu</span>'; }
+function gambarInbox() {
+  if (halaman !== 'inbox' || !$('.inbox')) return;
+  const q = cari.toLowerCase(), semua = data.convs;
+  const T = { semua: semua, baru: semua.filter(c => !dijawab(c) && c.status !== 'closed'), saya: semua.filter(c => c.agenId === user.id && c.status !== 'closed'), selesai: semua.filter(c => c.status === 'closed') };
+  $('#tabsI').innerHTML = [['semua', 'Semua'], ['baru', 'Menunggu'], ['saya', 'Saya'], ['selesai', 'Selesai']].map(([k, n]) => `<button data-t="${k}" class="${tab === k ? 'on' : ''}">${n} <span class="mu s">${T[k].length}</span></button>`).join('');
+  const list = T[tab].filter(c => (c.nama + c.email + c.tag + c.pesanAkhir + (c.vid || '')).toLowerCase().includes(q)).sort((a, b) => b.diperbarui - a.diperbarui);
+  $('#list').innerHTML = list.map(c => `<button class="itm ${c.id === aktif ? 'on' : ''}" data-id="${esc(c.id)}">${av(nm(c), '')}<div class="t"><div><b>${esc(nm(c))}</b> ${Number(c.unread) ? `<i class="badge">${esc(c.unread)}</i>` : ''}</div><div class="mu">${esc(c.pesanAkhir)}</div><div class="mu s">${esc(namaWidget(c.widgetId))} · ${tgl(c.diperbarui)} ${c.tag ? '· ' + esc(c.tag) : ''}</div></div></button>`).join('') || kosong('Tidak ada chat.');
+  const c = semua.find(x => x.id === aktif);
+  $('.inbox').classList.toggle('buka', !!c);
+  if (!c) { $('#kepala').hidden = $('#comp').hidden = true; $('#msgs').innerHTML = kosong('Pilih percakapan untuk mulai membalas.', 'chat'); $('#info').innerHTML = ''; return; }
+  $('#kepala').hidden = $('#comp').hidden = false;
+  const agenOpt = data.team.filter(u => u.status === 'aktif').map(u => `<option value="${esc(u.id)}" ${c.agenId === u.id ? 'selected' : ''}>${esc(u.nama)}</option>`).join('');
+  $('#kepala').innerHTML = `<button class="back g ico" data-k="back" aria-label="Kembali">${ic('back')}</button>${av(nm(c), '')}<div class="nmh"><b>${esc(nm(c))}</b><div class="mu s">${esc(c.email || 'Tanpa email')}</div></div>${labelStatus(c)}<select id="asg" aria-label="Penanggung jawab"><option value="">Belum ditugaskan</option>${agenOpt}</select>${c.agenId !== user.id ? `<button data-k="ambil" data-tip="Ambil alih">${ic('user', 's')}</button>` : ''}<button class="ico" data-k="tag" aria-label="Tag">${ic('tag', 's')}</button><button data-k="status">${ic('check', 's')} ${c.status === 'closed' ? 'Buka lagi' : 'Selesaikan'}</button><button class="ico" data-k="transkrip" aria-label="Unduh transkrip">${ic('download', 's')}</button>${user.role === 'admin' ? `<button class="ico d" data-k="hapus" aria-label="Hapus">${ic('trash', 's')}</button>` : ''}`;
+  const ps = JSON.stringify(pesan) + c.id;
+  if (ps !== pesanStr) {
+    pesanStr = ps; const box = $('#msgs'), dekat = box.scrollHeight - box.scrollTop - box.clientHeight < 120 || !box.dataset.c || box.dataset.c !== c.id; box.dataset.c = c.id;
+    let last = '', out = '';
+    pesan.forEach(m => {
+      const k = hariKey(m.waktu); if (k !== last) { last = k; out += `<div class="sep">${hariLabel(k)}</div>`; }
+      const cls = m.internal ? 'agen note' : m.pengirim === 'visitor' ? 'visitor' : m.pengirim === 'bot' ? 'agen bot' : 'agen';
+      const fl = /^https:\/\/drive\.google\.com\//.test(m.fileUrl) ? `<a href="${esc(m.fileUrl)}" target="_blank" rel="noopener">${/^image\//.test(m.fileTipe) && fileId(m.fileUrl) ? `<img loading="lazy" alt="${esc(m.fileNama)}" src="https://drive.google.com/thumbnail?id=${esc(fileId(m.fileUrl))}&sz=w480" onerror="this.replaceWith(document.createTextNode('Lampiran: ${esc(m.fileNama)}'))">` : 'Lampiran: ' + esc(m.fileNama)}</a>` : '';
+      out += `<div class="mr ${cls}">${av(m.namaPengirim, 's')}<div class="bub"><small class="mu">${esc(m.namaPengirim)}${m.internal ? ' · catatan internal' : ''}</small>${esc(m.isi)}${fl}<time class="mu">${jamS(m.waktu)}</time></div></div>`;
+    });
+    box.innerHTML = out; if (dekat) box.scrollTop = box.scrollHeight;
+  }
+  $('#info').innerHTML = `<div style="text-align:center">${av(nm(c), 'l')}<h2 style="margin-top:8px">${esc(nm(c))}</h2><div class="mu s">${esc(c.email || 'Tanpa email')}</div></div><dl><dt>Status</dt><dd>${labelStatus(c)}</dd><dt>Penanggung jawab</dt><dd>${esc(namaAgen(c.agenId) || 'Belum ada')}</dd><dt>Halaman</dt><dd>${esc(c.halaman || '-')}</dd><dt>Asal</dt><dd>${esc(c.referrer || 'Langsung')}</dd><dt>Perangkat</dt><dd>${esc(c.ua || '-')}</dd><dt>Widget</dt><dd>${esc(namaWidget(c.widgetId))}</dd><dt>Dimulai</dt><dd>${tgl(c.dibuat)}</dd><dt>Respon pertama</dt><dd>${Number(c.responMs) > 0 ? durasi(Number(c.responMs)) : '-'}</dd><dt>Rating</dt><dd>${esc(c.rating ? c.rating + ' / 5' : '-')}</dd><dt>Tag</dt><dd>${esc(c.tag || '-')}</dd><dt>Chat sebelumnya</dt><dd>${data.convs.filter(x => x.id !== c.id && ((c.email && x.email === c.email) || (c.vid && x.vid === c.vid))).length}</dd></dl>`;
+  if (Number(c.unread)) { c.unread = '0'; api('updateConv', { convId: c.id, baca: true }).then(() => segarkan()).catch(() => {}); }
+}
+function slash(v) {
+  const s = $('#slash');
+  if (!v.startsWith('/')) { s.hidden = true; return; }
+  const q = v.slice(1).toLowerCase(), l = data.quick.filter(x => x.shortcut.toLowerCase().includes(q)).slice(0, 6);
+  s.hidden = !l.length; s.innerHTML = l.map(x => `<button type="button" data-t="${esc(x.isi)}"><b>/${esc(x.shortcut)}</b> <span class="mu">${esc(x.isi.slice(0, 60))}</span></button>`).join('');
+}
+const bacaFile = f => new Promise((ok, no) => { if (f.size > 2 * 1024 * 1024) return no(new Error('Ukuran file maksimal 2 MB.')); const r = new FileReader(); r.onload = () => ok({ nama: f.name, tipe: f.type, data: r.result.split(',')[1] }); r.onerror = no; r.readAsDataURL(f); });
+function transkrip(c) {
+  const t = [`Transkrip chat: ${nm(c)} (${c.email || 'tanpa email'})`, `Dimulai: ${new Date(Number(c.dibuat)).toLocaleString('id-ID')}`, '', ...pesan.filter(m => !m.internal).map(m => `[${new Date(Number(m.waktu)).toLocaleString('id-ID')}] ${m.namaPengirim}: ${m.isi}${m.fileNama ? ' [lampiran: ' + m.fileNama + ']' : ''}`)].join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/plain' })); a.download = 'transkrip-' + c.id + '.txt'; a.click();
+}
+async function hapus(jenis, id) { if (!await tanya('Hapus data ini? Tindakan ini tidak dapat dibatalkan.', 'Hapus')) return; await api('remove', { jenis, id }); await segarkan(); tampil(true); toast('Dihapus'); }
+function unduhCsv(nama, kepalaCsv, baris) {
+  const q = v => { v = String(v ?? ''); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+  const csv = '﻿' + [kepalaCsv, ...baris].map(r => r.map(q).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = nama; a.click();
+}
+
+/* ---------- pengunjung ---------- */
+const ikPerangkat = d => d === 'Mobile' ? 'phone' : 'monitor';
+function gambarVisitors() {
+  if (halaman !== 'visitors' || !$('#vt')) return;
+  $('#vc').textContent = live.length + ' online';
+  $('#vt').innerHTML = live.length ? `<table><thead><tr><th>Pengunjung</th><th>Halaman</th><th>Asal</th><th>Perangkat</th><th>Durasi</th><th>Halaman dilihat</th><th></th></tr></thead><tbody>${live.map(v => `<tr><td data-l="Pengunjung"><div class="vis">${av(v.n || v.id, 's', 'online')}<span>${esc(v.n || v.id)}</span></div></td><td data-l="Halaman"><div>${esc(v.h)}</div><div class="mu s">${esc(v.j || '')}</div></td><td data-l="Asal">${esc(v.r || 'Langsung')}</td><td data-l="Perangkat"><span class="row" style="gap:6px">${ic(ikPerangkat(v.d), 's')}${esc([v.b, v.o].filter(Boolean).join(' / '))}</span></td><td data-l="Durasi">${durasi(Date.now() - v.f)}</td><td data-l="Dilihat">${v.v}</td><td>${v.c ? `<button data-a="chat" data-id="${esc(v.c)}">${ic('chat', 's')} Buka chat</button>` : `<button class="p" data-a="pro" data-id="${esc(v.id)}">${ic('mega', 's')} Mulai chat</button>`}</td></tr>`).join('')}</tbody></table>` : kosong('Tidak ada pengunjung online saat ini. Pengunjung muncul setelah widget terpasang di website.', 'eye');
+}
+async function muatRiwayat() {
+  riwayat = await api('visitors');
+  const h = $('#vh'); if (!h) return;
+  h.innerHTML = riwayat.length ? `<table><thead><tr><th>Pengunjung</th><th>Halaman terakhir</th><th>Asal</th><th>Perangkat</th><th>Kunjungan pertama</th><th>Terakhir</th><th>Dilihat</th></tr></thead><tbody>${riwayat.map(v => `<tr><td data-l="Pengunjung"><div class="vis">${av(v.nama || v.id, 's')}<span>${esc(v.nama || v.id)}</span></div></td><td data-l="Halaman">${esc(v.halaman)}</td><td data-l="Asal">${esc(v.referrer || 'Langsung')}</td><td data-l="Perangkat">${esc([v.perangkat, v.browser, v.os].filter(Boolean).join(' / '))}</td><td data-l="Pertama">${tgl(v.pertama)}</td><td data-l="Terakhir">${tgl(v.terakhir)}</td><td data-l="Dilihat">${esc(v.views)}</td></tr>`).join('')}</tbody></table>` : kosong('Belum ada riwayat pengunjung.', 'eye');
+}
+function modalProaktif(v) {
+  const m = modal(`<h1>Mulai chat dengan ${esc(v.n || v.id)}</h1><p class="mu s">Sedang membuka ${esc(v.h)}. Pesan akan muncul di widget pengunjung.</p><form><label>Balasan cepat<select id="qq"><option value="">Pilih...</option>${data.quick.map(q => `<option value="${esc(q.isi)}">/${esc(q.shortcut)}</option>`).join('')}</select></label><label>Pesan<textarea name="isi" rows="3" required></textarea></label><div class="row"><button class="p">${ic('send', 's')} Kirim</button><button type="button" class="batal">Batal</button></div></form>`);
+  $('.batal', m).onclick = () => m.remove();
+  $('#qq', m).onchange = e => { if (e.target.value) $('textarea', m).value = e.target.value; };
+  $('form', m).onsubmit = e => { e.preventDefault(); const b = $('.p', m); b.disabled = true; coba(async () => { const c = await api('proaktif', { vid: v.id, isi: e.target.isi.value }); m.remove(); await segarkan(); go('inbox', c.id); }).finally(() => b.disabled = false); };
+}
+
+/* ---------- pencarian, bantuan, PWA ---------- */
+function cariModal() {
+  if (user.role === 'superadmin') return;
+  const m = modal(`<h1>Cari</h1><input id="q" type="search" placeholder="Nama, email, atau isi pesan" aria-label="Cari"><div id="hasil" style="margin-top:10px"></div>`);
+  const r = () => { const q = $('#q', m).value.toLowerCase(); const l = q ? data.convs.filter(c => (c.nama + c.email + c.pesanAkhir + c.tag).toLowerCase().includes(q)).slice(0, 8) : []; $('#hasil', m).innerHTML = l.map(c => `<button class="itm" data-id="${esc(c.id)}" style="border-radius:10px">${av(nm(c), 's')}<div class="t"><div><b>${esc(nm(c))}</b></div><div class="mu s">${esc(c.pesanAkhir)}</div></div></button>`).join('') || (q ? '<p class="mu">Tidak ditemukan.</p>' : ''); };
+  $('#q', m).oninput = r;
+  $('#hasil', m).onclick = e => { const b = e.target.closest('.itm'); if (b) { m.remove(); go('inbox', b.dataset.id); } };
+}
+function bantuan() {
+  modal(`<h1>Bantuan singkat</h1><ul style="padding-left:18px;line-height:1.8"><li><b>Ctrl+K</b>: cari percakapan</li><li><b>/</b> di kolom balasan: sisipkan balasan cepat (Tab memilih yang pertama)</li><li><b>Ctrl+Enter</b>: kirim balasan</li><li><b>Catatan internal</b>: pesan yang hanya terlihat oleh tim</li><li><b>Pengunjung</b>: lihat siapa yang sedang online dan mulai chat lebih dulu</li><li>Status <b>Online/Away/Offline</b> di menu avatar menentukan apakah widget tampil online</li></ul><button class="p" onclick="tutupModal()">Mengerti</button>`);
+}
+function infoPwa() {
+  if (pwaPrompt) { pwaPrompt.prompt(); pwaPrompt = null; return; }
+  modal(`<h1>Pasang sebagai aplikasi</h1><p><b>Android (Chrome):</b> menu titik tiga, lalu "Instal aplikasi" atau "Tambahkan ke layar utama".</p><p><b>iPhone (Safari):</b> tombol Bagikan, lalu "Tambah ke Layar Utama".</p><p><b>Desktop (Chrome/Edge):</b> ikon instal di ujung kanan bilah alamat.</p><p class="mu s">Dashboard harus dibuka lewat HTTPS (misalnya GitHub Pages).</p><button class="p" onclick="tutupModal()">Mengerti</button>`);
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pwaPrompt = e; });
+
+/* ---------- mulai ---------- */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e.message));
+(async () => {
+  if (!session) return layarLogin();
+  try { user = await api('me'); await masuk(); } catch (e) { keluar(); }
+})();
