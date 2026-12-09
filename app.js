@@ -153,18 +153,31 @@ async function layarLogin() {
   $('#app').innerHTML = `<div class="login"><div class="card"><div class="logo">${ic('chat', 'l')}</div><h1 style="text-align:center;margin-bottom:16px">Masuk ke LiveChat</h1><form>
   <label>Username<input name="username" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
   <label>Password<span class="pw"><input name="password" type="password" autocomplete="current-password" required>${tombolMata()}</span></label>
-  <label><span class="between row" style="margin-bottom:0"><span id="soal">Captcha</span><button type="button" class="g tk" id="rc">${ic('refresh', 's')} Ganti soal</button></span><input name="captcha" inputmode="numeric" required autocomplete="off" placeholder="Jawaban"></label>
+  <div id="cs"><label><span class="between row" style="margin-bottom:0"><span id="soal">Captcha</span><button type="button" class="g tk" id="rc">${ic('refresh', 's')} Ganti soal</button></span><input name="captcha" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Jawaban"></label></div>
+  <div id="cr" hidden><div id="rcbox"></div></div>
   <button class="p">Masuk</button></form>
   <div id="gwrap" hidden><div class="atau"><span>atau</span></div><div id="gbtn"></div></div>
   ${IS_PREVIEW ? '<p class="mu s">Mode preview. Super admin: admin / admin123. Admin perusahaan: owner / admin123 (tautan Google demo: owner@example.com). Agen: peserta / peserta123. <a href="demo.html" target="_blank" rel="noopener">Buka demo widget</a></p>' : ''}</div></div>`;
   let cp;
-  const baru = () => coba(async () => { cp = await api('captcha'); $('#soal').textContent = 'Berapa ' + cp.soal + '?'; });
+  let rcToken = '', rcId = null;
+  const baru = () => coba(async () => {
+    cp = await api('captcha'); rcToken = '';
+    const rc = cp.tipe === 'recaptcha'; $('#cs').hidden = rc; $('#cr').hidden = !rc; $('[name=captcha]').required = !rc;
+    if (!rc) { $('#soal').textContent = cp.soal; return; }
+    if (IS_PREVIEW) { $('#rcbox').innerHTML = '<label class="cek rcfake"><input type="checkbox" id="rcok"> Saya bukan robot (demo reCAPTCHA)</label>'; $('#rcok').onchange = e => { rcToken = e.target.checked ? 'demo-recaptcha-ok' : ''; }; return; }
+    if (rcId !== null && window.grecaptcha) { grecaptcha.reset(rcId); return; }
+    try {
+      if (!window.grecaptcha) await muat('https://www.google.com/recaptcha/api.js?render=explicit');
+      await new Promise(ok => grecaptcha.ready(ok));
+      rcId = grecaptcha.render($('#rcbox'), { sitekey: cp.siteKey, theme: tema === 'dark' ? 'dark' : 'light', callback: t => { rcToken = t; }, 'expired-callback': () => { rcToken = ''; } });
+    } catch (x) { $('#rcbox').innerHTML = '<span class="mu s">reCAPTCHA tidak dapat dimuat. Periksa koneksi atau pemblokir iklan.</span>'; }
+  });
   await baru();
   $('#rc').onclick = () => { $('[name=captcha]').value = ''; baru(); };
   const sukses = async r => { session = r.session; lc.set('lc_s', session); user = r.user; await masuk(); };
   $('form').onsubmit = async e => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), btn = $('.p', e.target); btn.disabled = true;
-    try { await sukses(await api('login', { ...f, captchaId: cp.id })); }
+    try { await sukses(await api('login', { ...f, captcha: cp.tipe === 'recaptcha' ? rcToken : f.captcha, captchaId: cp.id })); }
     catch (x) { toast(x.message); btn.disabled = false; e.target.captcha.value = ''; baru(); }
   };
   try {
@@ -243,17 +256,17 @@ async function perbarui(berubah) {
   if (halaman === 'inbox') { if (berubah) { if (aktif) await muatPesan(); gambarInbox(); } }
   else if (halaman === 'dashboard') { if (berubah || flagStats) HAL.dashboard($('main')); else updateLive(); }
   else if (halaman === 'visitors') gambarVisitors();
-  else if (berubah && !$('#modal') && !sedangMengetik() && !['widgetedit', 'pengaturan'].includes(halaman)) tampil(true);
+  else if (berubah && !$('#modal') && !sedangMengetik() && !['widget', 'widgetedit', 'pengaturan'].includes(halaman)) tampil(true);
 }
 
 /* ---------- kerangka ---------- */
 const MENU = {
   superadmin: [['tenant', 'Perusahaan', 'tenant'], ['pengaturan', 'Pengaturan', 'gear']],
-  admin: [['dashboard', 'Dashboard', 'home'], ['inbox', 'Chat', 'inbox'], ['visitors', 'Pengunjung', 'eye'], ['kontak', 'Kontak', 'contacts'], ['laporan', 'Laporan', 'chart'], ['otomasi', 'Otomasi', 'bolt'], ['widget', 'Widget', 'code'], ['cepat', 'Shortcut', 'keyboard'], ['tim', 'Tim', 'team'], ['pengaturan', 'Pengaturan', 'gear']],
+  admin: [['dashboard', 'Dashboard', 'home'], ['inbox', 'Chat', 'inbox'], ['visitors', 'Pengunjung', 'eye'], ['kontak', 'Kontak', 'contacts'], ['laporan', 'Laporan', 'chart'], ['otomasi', 'Otomasi', 'bolt'], ['widget', 'Chat Widget', 'code'], ['cepat', 'Shortcut', 'keyboard'], ['tim', 'Tim', 'team'], ['pengaturan', 'Pengaturan', 'gear']],
   agen: [['dashboard', 'Dashboard', 'home'], ['inbox', 'Chat', 'inbox'], ['visitors', 'Pengunjung', 'eye'], ['kontak', 'Kontak', 'contacts'], ['laporan', 'Laporan', 'chart'], ['cepat', 'Shortcut', 'keyboard'], ['pengaturan', 'Pengaturan', 'gear']]
 };
 const JUDUL = Object.fromEntries(Object.values(MENU).flat().map(([k, n]) => [k, n]));
-JUDUL.widgetedit = 'Editor Widget';
+JUDUL.widgetedit = 'Chat Widget';
 const aktifMenu = h => h === 'widgetedit' ? 'widget' : h;
 function kerangka() {
   const sa = user.role === 'superadmin', menu = MENU[user.role];
@@ -526,55 +539,109 @@ const HAL = {
     bindActs(el);
   },
 
+  /* ---- Chat Widget: editor berseksi ala tawk.to, pratinjau langsung, kode siap salin per ID ---- */
+  widgetedit() { go('widget', rute().a); },
   widget(el) {
-    el.innerHTML = kepala('Widget', `<button class="p" data-a="baru">${ic('plus', 's')} Buat widget</button>`) + (data.widgets.length ? `<div class="grid">${data.widgets.map(w => `<div class="card pad"><div class="row between"><div class="row"><span style="width:14px;height:14px;border-radius:50%;background:${esc(w.warna)}"></span><b>${esc(w.nama)}</b></div><span class="chip ${w.aktif ? 'ok' : ''}">${w.aktif ? 'Aktif' : 'Nonaktif'}</span></div><p class="mu s">${esc(w.jamBuka)}-${esc(w.jamTutup)} · posisi ${esc(w.posisi)} · ${data.convs.filter(c => c.widgetId === w.id).length} chat</p><div class="row"><button class="p" data-a="edit" data-id="${esc(w.id)}">${ic('edit', 's')} Edit & kode</button><button class="d" data-a="hapus" data-id="${esc(w.id)}" aria-label="Hapus">${ic('trash', 's')}</button></div></div>`).join('')}</div>` : `<div class="card">${kosong('Belum ada widget. Buat widget pertama Anda.', 'code')}</div>`);
-    acts.baru = () => go('widgetedit', 'baru'); acts.edit = id => go('widgetedit', id); acts.hapus = id => hapus('widget', id);
-    bindActs(el);
-  },
+    const ws = data.widgets, id = rute().a || (ws[0] ? ws[0].id : 'baru'), baru = id === 'baru';
+    const DEF = { nama: '', judul: 'Chat dengan kami', warna: '#15803d', posisi: 'kanan', sapaan: 'Halo! Ada yang bisa kami bantu?', pesanOffline: 'Kami sedang offline. Tinggalkan pesan dan email Anda, kami akan membalas secepatnya.', jamBuka: '08:00', jamTutup: '17:00', hari: '1,2,3,4,5,6', domain: '', prechat: 'opsional', lampiran: '1', modeOnline: 'keduanya', pelacakan: '1', aktif: '1', bentuk: 'bulat', ukuran: 'sedang', jarakX: 20, jarakY: 20, tema: 'terang', gaya: 'solid', teksLauncher: '', bahasa: 'id', placeholder: '', bukaOtomatis: '', sembunyiOffline: '', sembunyiDesktop: '', sembunyiMobile: '', tanpaSuara: '', tanpaRating: '', aksiKlik: 'buka', urlTampil: '', urlSembunyi: '' };
+    if (!baru && !ws.some(x => x.id === id)) return go('widget');
+    const w = baru ? { ...DEF } : { ...DEF, ...ws.find(x => x.id === id) };
+    const hr = String(w.hari || '').split(','), HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    const pilihan = (n, arr) => `<select name="${n}">${arr.map(([k, t]) => `<option value="${k}" ${String(w[n]) === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+    const sak = (n, t, h) => `<label class="sak"><span><b>${t}</b><span class="hint">${h}</span></span><input type="checkbox" role="switch" name="${n}" ${w[n] ? 'checked' : ''}></label>`;
+    const rng = (n, t, a, b, u) => `<label>${t}: <output data-o="${n}">${esc(w[n])}${u}</output><input type="range" name="${n}" min="${a}" max="${b}" value="${esc(w[n])}" data-u="${u}"></label>`;
+    const sec = (k, i, t, d, isi) => `<section class="card pad ws" id="s-${k}"><div class="wsh"><span class="wsi">${ic(i, 's')}</span><div><h2>${t}</h2><p class="mu s">${d}</p></div></div>${isi}</section>`;
+    const basis = new URL('widget.js', location.href).href, api_ = IS_PREVIEW ? 'preview' : GAS_URL;
+    const kodeA = () => `<script src="${basis}" data-widget-id="${w.id}" data-api="${api_}" async></script>`;
+    const kodeB = () => `<!-- Start of LiveChat Script -->\n<script type="text/javascript">\n(function () {\n  var s = document.createElement("script");\n  s.async = true;\n  s.src = "${basis}";\n  s.setAttribute("data-widget-id", "${w.id}");\n  s.setAttribute("data-api", "${api_}");\n  document.body.appendChild(s);\n})();\n</script>\n<!-- End of LiveChat Script -->`;
+    const linkLangsung = () => new URL('chat.html', location.href).href + '?w=' + w.id;
+    const opsi = ws.map(x => `<option value="${esc(x.id)}" ${x.id === id ? 'selected' : ''}>${esc(x.nama)}${x.aktif ? '' : ' (nonaktif)'}</option>`).join('') + `<option value="baru" ${baru ? 'selected' : ''}>+ Widget baru</option>`;
+    const kodeHtml = baru ? '<p class="mu">Simpan widget terlebih dahulu. ID dan kode pemasangan dibuat otomatis setelah tersimpan.</p>' : `
+      <div class="row between" style="margin-bottom:6px"><div class="seg" id="kt"><button type="button" class="on" data-k="a">Script biasa</button><button type="button" data-k="b">Loader async</button></div><span class="mu s">Kode ini khusus widget <b>${esc(w.nama)}</b> (ID <code>${esc(w.id)}</code>)</span></div>
+      <pre id="kode" tabindex="0" aria-label="Kode pemasangan widget"></pre>
+      <div class="row"><button class="p" id="salin">${ic('copy', 's')} Salin kode</button><button type="button" id="kirimdev">${ic('msg', 's')} Kirim ke developer</button>${IS_PREVIEW ? '<a class="btn" href="demo.html" target="_blank" rel="noopener">Buka web demo</a>' : ''}</div>
+      <details class="panduan"><summary>Cara memasang di platform Anda</summary>
+        <p><b>Blogger:</b> Tema, tombol panah di samping Sesuaikan, Edit HTML, tempel kode tepat sebelum <code>&lt;/body&gt;</code>, lalu simpan.</p>
+        <p><b>WordPress:</b> pasang plugin penyisip kode (misalnya WPCode), tambahkan snippet HTML di Footer untuk seluruh situs.</p>
+        <p><b>HTML biasa:</b> tempel sebelum <code>&lt;/body&gt;</code> di setiap halaman yang ingin ada chat-nya.</p>
+        <p><b>Wix, Shopify, Webflow:</b> cari menu Custom Code atau Tracking, tempel di bagian body akhir.</p></details>
+      <label style="margin-top:12px">Tautan chat langsung<span class="hint">Halaman chat penuh tanpa perlu memasang kode. Bagikan lewat WhatsApp, Instagram, atau email.</span><span class="pw"><input id="lnk" readonly value="${esc(linkLangsung())}"><button type="button" class="eye g" id="salinlnk" aria-label="Salin tautan">${ic('copy', 's')}</button></span></label>`;
+    el.innerHTML = kepala('Chat Widget', `<button class="p" data-a="baru">${ic('plus', 's')} Tambah widget</button>`) + `
+    <div class="card pad wpick"><label for="wsel" class="b">Widget</label><select id="wsel">${opsi}</select>${baru ? '<span class="chip warn">Belum disimpan</span>' : `<span class="chip ${w.aktif ? 'ok' : ''}">${w.aktif ? 'Aktif' : 'Nonaktif'}</span><button class="d" data-a="hapus" data-id="${esc(w.id)}" aria-label="Hapus widget">${ic('trash', 's')} Hapus</button>`}</div>
+    <div class="ed"><form id="wf" class="wcol" novalidate>
+      ${sec('info', 'gear', 'Informasi widget', 'Nama internal, status, dan ID unik widget.', `<label>Nama widget<input name="nama" value="${esc(w.nama)}" required maxlength="60"></label>${sak('aktif', 'Widget aktif', 'Matikan untuk menyembunyikan widget di semua web tanpa menghapus kode.')}${baru ? '' : `<label>Widget ID<span class="pw"><input readonly value="${esc(w.id)}"><button type="button" class="eye g" id="salinid" aria-label="Salin ID">${ic('copy', 's')}</button></span></label>`}`)}
+      ${sec('kode', 'code', 'Kode widget', 'Tergenerate otomatis sesuai ID widget yang dipilih. Siap salin.', kodeHtml)}
+      ${sec('tampil', 'sun', 'Tampilan', 'Warna, bentuk, ukuran, dan posisi widget pada website Anda.', `
+        <label>Warna utama<span class="hint">Warna teks menyesuaikan otomatis agar tetap terbaca.</span><div class="row"><input type="color" name="warna" value="${esc(w.warna)}"><span class="sw">${['#15803d', '#1d4ed8', '#6d28d9', '#be185d', '#c2410c', '#0f766e', '#111827'].map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Warna ${c}"></button>`).join('')}</span></div></label>
+        <div class="two"><label>Gaya header${pilihan('gaya', [['solid', 'Warna solid'], ['gradasi', 'Gradasi']])}</label><label>Tema panel chat${pilihan('tema', [['terang', 'Terang'], ['gelap', 'Gelap'], ['otomatis', 'Ikut perangkat']])}</label></div>
+        <div class="two"><label>Bentuk tombol${pilihan('bentuk', [['bulat', 'Bulat'], ['kotak', 'Kotak membulat']])}</label><label>Ukuran tombol${pilihan('ukuran', [['kecil', 'Kecil'], ['sedang', 'Sedang'], ['besar', 'Besar']])}</label></div>
+        <div class="two"><label>Posisi${pilihan('posisi', [['kanan', 'Kanan bawah'], ['kiri', 'Kiri bawah']])}</label><label>Label di tombol<input name="teksLauncher" value="${esc(w.teksLauncher)}" maxlength="24" placeholder="Contoh: Chat dengan kami"><span class="hint">Kosong = hanya ikon.</span></label></div>
+        <div class="two">${rng('jarakX', 'Jarak dari tepi samping', 0, 120, ' px')}${rng('jarakY', 'Jarak dari bawah', 0, 120, ' px')}</div>`)}
+      ${sec('konten', 'msg', 'Konten', 'Bahasa dan teks yang dilihat pengunjung.', `
+        <div class="two"><label>Bahasa antarmuka${pilihan('bahasa', [['id', 'Bahasa Indonesia'], ['en', 'English']])}</label><label>Form nama dan email${pilihan('prechat', [['opsional', 'Opsional'], ['wajib', 'Wajib diisi'], ['tidak', 'Tidak ditampilkan']])}</label></div>
+        <label>Judul header chat<input name="judul" value="${esc(w.judul)}" maxlength="60"></label>
+        <label>Sapaan saat online<textarea name="sapaan" rows="2">${esc(w.sapaan)}</textarea></label>
+        <label>Pesan saat offline<textarea name="pesanOffline" rows="2">${esc(w.pesanOffline)}</textarea></label>
+        <label>Teks kolom pesan<input name="placeholder" value="${esc(w.placeholder)}" maxlength="60" placeholder="Kosong = teks bawaan sesuai bahasa"></label>`)}
+      ${sec('jadwal', 'clock', 'Jadwal', 'Kapan widget dinyatakan online.', `
+        <div class="two"><label>Jam buka<input type="time" name="jamBuka" value="${esc(w.jamBuka)}"></label><label>Jam tutup<input type="time" name="jamTutup" value="${esc(w.jamTutup)}"></label></div>
+        <fieldset style="border:0;padding:0;margin:0 0 12px"><legend class="b s" style="padding:0;margin-bottom:6px">Hari kerja</legend><div class="days">${HARI.map((h, i) => `<label class="cek"><input type="checkbox" name="hari" value="${i}" ${hr.includes(String(i)) ? 'checked' : ''}>${h}</label>`).join('')}</div></fieldset>
+        <label>Status online ditentukan oleh${pilihan('modeOnline', [['keduanya', 'Jam kerja dan ada agen online (disarankan)'], ['jadwal', 'Hanya jam kerja'], ['agen', 'Hanya ada agen online']])}</label>`)}
+      ${sec('perilaku', 'bolt', 'Perilaku widget', 'Interaksi, notifikasi, dan fitur yang tersedia untuk pengunjung.', `
+        <label>Saat tombol diklik${pilihan('aksiKlik', [['buka', 'Buka panel chat di halaman'], ['tab', 'Buka chat di tab baru (tautan langsung)']])}</label>
+        <label>Buka otomatis setelah (detik)<input type="number" name="bukaOtomatis" min="0" max="600" value="${esc(w.bukaOtomatis)}" placeholder="0 = tidak otomatis"><span class="hint">Hanya di layar lebar, satu kali per sesi, dan tidak jika pengunjung sudah punya chat.</span></label>
+        ${sak('tanpaSuara', 'Matikan bunyi notifikasi', 'Tidak ada bunyi saat pesan baru masuk di widget.')}
+        ${sak('tanpaRating', 'Matikan penilaian chat', 'Sembunyikan bintang penilaian setelah chat selesai.')}
+        ${sak('lampiran', 'Izinkan kirim gambar dan PDF', 'Tombol klip muncul di kolom pesan (maks. 2 MB).')}
+        ${sak('pelacakan', 'Lacak pengunjung live', 'Tampilkan pengunjung online dan halaman yang dibuka di dashboard.')}`)}
+      ${sec('visibilitas', 'eye', 'Visibilitas', 'Kapan tombol widget disembunyikan.', `
+        ${sak('sembunyiOffline', 'Sembunyikan saat offline', 'Widget tidak tampil di luar jam kerja atau tanpa agen online.')}
+        ${sak('sembunyiDesktop', 'Sembunyikan di desktop', 'Hanya tampil di HP dan tablet.')}
+        ${sak('sembunyiMobile', 'Sembunyikan di HP dan tablet', 'Hanya tampil di desktop.')}`)}
+      ${sec('batas', 'lock', 'Pembatasan akses', 'Batasi domain dan halaman tempat widget boleh muncul.', `
+        <label>Domain yang diizinkan<input name="domain" value="${esc(w.domain)}" placeholder="contoh.com, toko.contoh.com"><span class="hint">Kosong = semua domain. Subdomain ikut diizinkan. Tautan chat langsung tidak terpengaruh.</span></label>
+        <label>Hanya tampil di halaman yang URL-nya mengandung<input name="urlTampil" value="${esc(w.urlTampil)}" placeholder="/produk, /kontak"><span class="hint">Pisahkan dengan koma. Kosong = semua halaman.</span></label>
+        <label>Sembunyikan di halaman yang URL-nya mengandung<input name="urlSembunyi" value="${esc(w.urlSembunyi)}" placeholder="/checkout, /admin"></label>`)}
+      <div class="savebar"><span id="ubah" class="mu s" aria-live="polite">${baru ? 'Widget baru' : 'Tidak ada perubahan'}</span><button type="button" id="reset">Batalkan</button><button class="p" id="simpan">${ic('check', 's')} Simpan widget</button></div>
+    </form>
+    <aside class="pvcol"><div class="card pad"><div class="row between"><h2>Pratinjau langsung</h2><div class="seg" id="pvd"><button type="button" class="on" data-d="desktop" aria-label="Desktop">${ic('monitor', 's')}</button><button type="button" data-d="mobile" aria-label="HP">${ic('phone', 's')}</button></div></div>
+      <div class="row" style="margin:10px 0"><label class="cek" style="margin:0"><input type="checkbox" id="pvp" checked>Panel terbuka</label><label class="cek" style="margin:0"><input type="checkbox" id="pvo" checked>Online</label></div>
+      <div class="pvbox" id="pvbox"><iframe id="pvf" src="preview-widget.html" title="Pratinjau widget" loading="lazy"></iframe></div>
+      <p class="mu s">Pratinjau memakai kode widget asli, jadi tampilannya sama persis dengan di website.</p></div></aside></div>
+    ${ws.length ? `<section class="card tabel stack" style="margin-top:16px"><div class="pad"><h2>Semua widget terdaftar</h2><p class="mu s">Setiap widget punya ID dan kode sendiri. Pilih Salin kode untuk widget mana pun.</p></div><table><thead><tr><th>Nama</th><th>ID</th><th>Status</th><th>Chat</th><th></th></tr></thead><tbody>${ws.map(x => `<tr><td data-l="Nama"><span class="row"><span style="width:12px;height:12px;border-radius:50%;background:${esc(x.warna)}"></span><b>${esc(x.nama)}</b></span></td><td data-l="ID"><code>${esc(x.id)}</code></td><td data-l="Status"><span class="chip ${x.aktif ? 'ok' : ''}">${x.aktif ? 'Aktif' : 'Nonaktif'}</span></td><td data-l="Chat">${data.convs.filter(c => c.widgetId === x.id).length}</td><td><div class="row"><button data-a="salinx" data-id="${esc(x.id)}">${ic('copy', 's')} Salin kode</button><button data-a="pilih" data-id="${esc(x.id)}">${ic('edit', 's')} Edit</button></div></td></tr>`).join('')}</tbody></table></section>` : ''}`;
 
-  widgetedit(el) {
-    const id = rute().a, baru = id === 'baru';
-    const DEF = { nama: '', judul: 'Chat dengan kami', warna: '#15803d', posisi: 'kanan', sapaan: 'Halo! Ada yang bisa kami bantu?', pesanOffline: 'Kami sedang offline. Tinggalkan pesan dan email Anda, kami akan membalas secepatnya.', jamBuka: '08:00', jamTutup: '17:00', hari: '1,2,3,4,5,6', domain: '', prechat: 'opsional', lampiran: '1', modeOnline: 'keduanya', pelacakan: '1', aktif: '1' };
-    const w = baru ? { ...DEF } : { ...data.widgets.find(x => x.id === id) };
-    if (!baru && !w.id) return go('widget');
-    const hr = (w.hari || '0,1,2,3,4,5,6').split(','), HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-    const kode = () => `<script src="${new URL('widget.js', location.href).href}" data-widget-id="${w.id}" data-api="${IS_PREVIEW ? 'preview' : GAS_URL}" async><\/script>`;
-    el.innerHTML = kepala(baru ? 'Widget baru' : 'Edit widget', `<button data-go="widget">${ic('back', 's')} Kembali</button>`) + `<div class="ed"><div>
-    <form id="wf" class="card pad">
-      <div class="two"><label>Nama widget (internal)<input name="nama" value="${esc(w.nama)}" required></label><label>Judul di header chat<input name="judul" value="${esc(w.judul)}"></label></div>
-      <label>Sapaan saat online<textarea name="sapaan" rows="2">${esc(w.sapaan)}</textarea></label>
-      <label>Pesan saat offline<textarea name="pesanOffline" rows="2">${esc(w.pesanOffline)}</textarea></label>
-      <label>Warna utama<span class="hint">Teks otomatis menyesuaikan agar terbaca.</span><div class="row"><input type="color" name="warna" value="${esc(w.warna)}"><span class="sw">${['#15803d', '#1d4ed8', '#6d28d9', '#be185d', '#c2410c', '#0f766e', '#111827'].map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Warna ${c}"></button>`).join('')}</span></div></label>
-      <div class="two"><label>Posisi<select name="posisi"><option value="kanan" ${w.posisi === 'kanan' ? 'selected' : ''}>Kanan bawah</option><option value="kiri" ${w.posisi === 'kiri' ? 'selected' : ''}>Kiri bawah</option></select></label>
-      <label>Form nama & email<select name="prechat"><option value="opsional" ${w.prechat === 'opsional' ? 'selected' : ''}>Opsional</option><option value="wajib" ${w.prechat === 'wajib' ? 'selected' : ''}>Wajib diisi</option><option value="tidak" ${w.prechat === 'tidak' ? 'selected' : ''}>Tidak ditampilkan</option></select></label></div>
-      <div class="two"><label>Jam buka<input type="time" name="jamBuka" value="${esc(w.jamBuka)}"></label><label>Jam tutup<input type="time" name="jamTutup" value="${esc(w.jamTutup)}"></label></div>
-      <fieldset style="border:0;padding:0;margin:0 0 12px"><legend class="b s" style="padding:0;margin-bottom:6px">Hari kerja</legend><div class="days">${HARI.map((h, i) => `<label class="cek"><input type="checkbox" name="hari" value="${i}" ${hr.includes(String(i)) ? 'checked' : ''}>${h}</label>`).join('')}</div></fieldset>
-      <label>Status online ditentukan oleh<select name="modeOnline"><option value="keduanya" ${w.modeOnline === 'keduanya' ? 'selected' : ''}>Jam kerja dan ada agen online (disarankan)</option><option value="jadwal" ${w.modeOnline === 'jadwal' ? 'selected' : ''}>Hanya jam kerja</option><option value="agen" ${w.modeOnline === 'agen' ? 'selected' : ''}>Hanya ada agen online</option></select></label>
-      <label>Domain yang diizinkan<input name="domain" value="${esc(w.domain)}" placeholder="contoh.com, toko.contoh.com"><span class="hint">Kosongkan untuk mengizinkan semua domain. Subdomain ikut diizinkan.</span></label>
-      <label class="cek"><input type="checkbox" name="lampiran" ${w.lampiran ? 'checked' : ''}>Izinkan pengunjung mengirim gambar/PDF</label>
-      <label class="cek"><input type="checkbox" name="pelacakan" ${w.pelacakan ? 'checked' : ''}>Lacak pengunjung live dan tampilan halaman</label>
-      <label class="cek"><input type="checkbox" name="aktif" ${w.aktif ? 'checked' : ''}>Widget aktif</label>
-      <div class="row"><button class="p">Simpan widget</button><button type="button" data-go="widget">Batal</button></div></form>
-      ${baru ? '' : `<section class="card pad" style="margin-top:12px"><h2>Kode pemasangan</h2><p class="mu s">Tempel sebelum penutup &lt;/body&gt;. Di Blogger: Tata Letak, Tambah Gadget, HTML/JavaScript. Di WordPress: plugin penyisip kode header/footer.</p><pre id="kode">${esc(kode())}</pre><div class="row"><button class="p" id="salin">${ic('copy', 's')} Salin kode</button>${IS_PREVIEW ? '<a href="demo.html" target="_blank" rel="noopener">Coba di halaman demo</a>' : ''}</div></section>`}</div>
-    <aside><div class="pvwrap" aria-label="Pratinjau widget"><div class="pvbrowser"></div><div class="pvp" id="pvp"><div class="h" id="pvh"><span class="av" id="pva" style="background:#ffffff33"></span><div><b id="pvt"></b><div class="s">Online</div></div></div><div class="bd"><i id="pvs"></i><i class="me">Halo, mau tanya produk</i></div><div class="ft">Tulis pesan...</div></div><div class="pvf" id="pvf">${ic('chat', 'l')}</div></div></aside></div>`;
-    const f = $('#wf');
-    const lum = hex => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.62 ? '#111827' : '#fff'; };
-    const pv = () => {
-      const c = f.warna.value, t = lum(c);
-      $('#pvh').style.cssText = `background:${c};color:${t}`; $('#pva').textContent = (f.nama.value || 'C')[0].toUpperCase(); $('#pva').style.color = t;
-      $('#pvt').textContent = f.judul.value || f.nama.value || 'Chat'; $('#pvs').textContent = f.sapaan.value;
-      const kiri = f.posisi.value === 'kiri'; $('#pvp').style.cssText = kiri ? 'left:32px' : 'right:32px'; $('#pvf').style.cssText = `background:${c};color:${t};${kiri ? 'left:32px' : 'right:32px'}`;
-    };
-    pv(); f.oninput = pv; f.onchange = pv;
-    $$('[data-c]', f).forEach(b => b.onclick = () => { f.warna.value = b.dataset.c; pv(); });
-    if ($('#salin')) $('#salin').onclick = () => navigator.clipboard.writeText(kode()).then(() => toast('Kode disalin'), () => toast('Salin manual dari kotak kode'));
+    const f = $('#wf'), awal = JSON.stringify(ambilW());
+    function ambilW() {
+      const cek = n => f.elements[n].checked, v = n => f.elements[n].value;
+      return { nama: v('nama'), judul: v('judul'), sapaan: v('sapaan'), pesanOffline: v('pesanOffline'), warna: v('warna'), posisi: v('posisi'), prechat: v('prechat'), jamBuka: v('jamBuka'), jamTutup: v('jamTutup'), hari: $$('[name=hari]:checked', f).map(x => x.value).join(','), modeOnline: v('modeOnline'), domain: v('domain'), lampiran: cek('lampiran'), pelacakan: cek('pelacakan'), aktif: cek('aktif'), bentuk: v('bentuk'), ukuran: v('ukuran'), jarakX: v('jarakX'), jarakY: v('jarakY'), tema: v('tema'), gaya: v('gaya'), teksLauncher: v('teksLauncher'), bahasa: v('bahasa'), placeholder: v('placeholder'), bukaOtomatis: v('bukaOtomatis'), sembunyiOffline: cek('sembunyiOffline'), sembunyiDesktop: cek('sembunyiDesktop'), sembunyiMobile: cek('sembunyiMobile'), tanpaSuara: cek('tanpaSuara'), tanpaRating: cek('tanpaRating'), aksiKlik: v('aksiKlik'), urlTampil: v('urlTampil'), urlSembunyi: v('urlSembunyi') };
+    }
+    const pv = $('#pvf'); let pvSiap = false;
+    const kirimPv = () => { if (!pvSiap || !pv.contentWindow) return; const d = ambilW(); pv.contentWindow.postMessage({ lc: 'cfg', cfg: { ...d, jarakX: Number(d.jarakX), jarakY: Number(d.jarakY), bukaOtomatis: 0, online: $('#pvo').checked, pvPanel: $('#pvp').checked } }, location.origin); };
+    const onMsg = e => { if (e.origin === location.origin && e.data && e.data.lc === 'ready' && e.source === pv.contentWindow) { pvSiap = true; kirimPv(); } };
+    window.removeEventListener('message', window.__wMsg || (() => {})); window.__wMsg = onMsg; window.addEventListener('message', onMsg);
+    const perubahan = () => { $$('[data-o]', f).forEach(o => o.textContent = f.elements[o.dataset.o].value + f.elements[o.dataset.o].dataset.u); const b = JSON.stringify(ambilW()) !== awal || baru; $('#ubah').textContent = baru ? 'Widget baru' : b ? 'Ada perubahan yang belum disimpan' : 'Tidak ada perubahan'; kirimPv(); };
+    f.oninput = f.onchange = perubahan; $('#pvp').onchange = $('#pvo').onchange = kirimPv;
+    $$('[data-c]', f).forEach(b => b.onclick = () => { f.warna.value = b.dataset.c; perubahan(); });
+    $('#pvd').onclick = e => { const b = e.target.closest('button'); if (!b) return; $$('button', $('#pvd')).forEach(x => x.classList.toggle('on', x === b)); $('#pvbox').className = 'pvbox ' + (b.dataset.d === 'mobile' ? 'mob' : ''); };
+    $('#wsel').onchange = e => go('widget', e.target.value);
+    $('#reset').onclick = () => tampil(true);
+    if (!baru) {
+      let mode = 'a'; const tulis = () => { $('#kode').textContent = mode === 'a' ? kodeA() : kodeB(); $$('button', $('#kt')).forEach(b => b.classList.toggle('on', b.dataset.k === mode)); };
+      tulis(); $('#kt').onclick = e => { const b = e.target.closest('button'); if (b) { mode = b.dataset.k; tulis(); } };
+      const salin = (t, m) => navigator.clipboard.writeText(t).then(() => toast(m), () => toast('Salin manual dari kotak'));
+      $('#salin').onclick = () => salin(mode === 'a' ? kodeA() : kodeB(), 'Kode widget disalin');
+      $('#salinid').onclick = () => salin(w.id, 'ID disalin'); $('#salinlnk').onclick = () => salin(linkLangsung(), 'Tautan disalin');
+      $('#kirimdev').onclick = () => { location.href = 'mailto:?subject=' + encodeURIComponent('Pasang LiveChat: ' + w.nama) + '&body=' + encodeURIComponent('Mohon tempel kode berikut sebelum </body> pada website:\n\n' + (mode === 'a' ? kodeA() : kodeB())); };
+    }
     f.onsubmit = e => {
-      e.preventDefault(); const btn = $('.p', f); btn.disabled = true;
-      coba(async () => {
-        const d = { id: baru ? undefined : id, nama: f.nama.value, judul: f.judul.value, sapaan: f.sapaan.value, pesanOffline: f.pesanOffline.value, warna: f.warna.value, posisi: f.posisi.value, prechat: f.prechat.value, jamBuka: f.jamBuka.value, jamTutup: f.jamTutup.value, hari: $$('[name=hari]:checked', f).map(x => x.value).join(','), modeOnline: f.modeOnline.value, domain: f.domain.value, lampiran: f.lampiran.checked, pelacakan: f.pelacakan.checked, aktif: f.aktif.checked };
-        const r = await api('saveWidget', { data: d }); await segarkan(); toast('Widget tersimpan'); if (baru) go('widgetedit', r.id);
-      }).finally(() => btn.disabled = false);
+      e.preventDefault(); if (!f.nama.value.trim()) { toast('Nama widget wajib diisi.'); f.nama.focus(); return; }
+      const btn = $('#simpan'); btn.disabled = true;
+      coba(async () => { const r = await api('saveWidget', { data: { ...ambilW(), id: baru ? undefined : id } }); await segarkan(); toast('Widget tersimpan'); if (baru) go('widget', r.id); else tampil(true); }).finally(() => btn.disabled = false);
     };
+    acts.baru = () => go('widget', 'baru'); acts.hapus = async i => { await hapus('widget', i); go('widget'); };
+    acts.pilih = i => { go('widget', i); $('.content').scrollTop = 0; };
+    acts.salinx = i => { const x = ws.find(q => q.id === i); navigator.clipboard.writeText(`<script src="${basis}" data-widget-id="${x.id}" data-api="${api_}" async></script>`).then(() => toast('Kode ' + x.nama + ' disalin'), () => toast('Gagal menyalin')); };
+    bindActs(el);
   },
 
   cepat(el) {
@@ -605,7 +672,7 @@ const HAL = {
     <section class="card pad"><h2>Login dengan Google</h2><div id="gl" style="margin-top:10px"><span class="mu s">Memuat…</span></div></section>
     ${sa ? sistemHtml() : ''}
     ${sa ? '' : `<section class="card pad"><h2>Perusahaan</h2><form id="cf" style="margin-top:10px"><p><b>${esc(t.nama)}</b><br><span class="mu s">Paket ${esc(t.paket)} · aktif sampai ${tgl(t.aktifSampai)} · maks. ${esc(t.maxWidget)} widget, ${esc(t.maxAgen)} user</span></p>${user.role === 'admin' ? `<label>Email notifikasi chat baru<input type="email" name="email" value="${esc(t.email)}" placeholder="nama@perusahaan.com"><span class="hint">Setiap chat baru dikirim ke email ini (ada kuota harian Google).</span></label><button class="p">Simpan</button>` : ''}</form></section>`}
-    <p class="mu s" style="grid-column:1/-1">Versi dashboard 4.0 (realtime, paket Internal, login Google)</p>
+    <p class="mu s" style="grid-column:1/-1">Versi dashboard 5.0 (Chat Widget, captcha dinamis, realtime, login Google)</p>
     </div>`;
     $('#pf').onsubmit = e => { e.preventDefault(); coba(async () => { await api('saveProfile', { nama: e.target.nama.value }); user.nama = e.target.nama.value; toast('Tersimpan'); }); };
     $('#pw').onclick = () => formPassword(false);
@@ -661,6 +728,11 @@ function sistemHtml() {
   return `<section class="card pad"><h2>Pengaturan sistem</h2><form id="sf" style="margin-top:10px">
     <label>Google Client ID<input name="googleClientId" value="${esc(st.googleClientId)}" placeholder="1234567890-abc.apps.googleusercontent.com" autocomplete="off" spellcheck="false"><span class="hint">Google Cloud Console &gt; APIs &amp; Services &gt; Credentials &gt; Create OAuth client ID &gt; Web application. Tambahkan <b>${esc(location.origin)}</b> pada Authorized JavaScript origins.</span></label>
     <label class="cek"><input type="checkbox" name="googleLogin" ${st.googleLogin ? 'checked' : ''}>Aktifkan tombol "Masuk dengan Google" di halaman login</label>
+    <label>Captcha halaman login<select name="captchaMode"><option value="dinamis" ${st.captchaMode === 'dinamis' ? 'selected' : ''}>Soal acak dinamis (disarankan)</option><option value="matematika" ${st.captchaMode === 'matematika' ? 'selected' : ''}>Penjumlahan sederhana</option><option value="recaptcha" ${st.captchaMode === 'recaptcha' ? 'selected' : ''}>Google reCAPTCHA v2 (kotak "Saya bukan robot")</option></select><span class="hint">Soal dinamis memilih jenis soal acak (hitung, angka terbesar, huruf ke-n, hari) dan jawabannya hanya ada di server.</span></label>
+    <div id="rcf" ${st.captchaMode === 'recaptcha' ? '' : 'hidden'}>
+      <label>reCAPTCHA Site key<input name="recaptchaSite" value="${esc(st.recaptchaSite)}" autocomplete="off" spellcheck="false" placeholder="6Lc..."><span class="hint">Daftar di google.com/recaptcha/admin, pilih reCAPTCHA v2 "I'm not a robot", dan tambahkan domain <b>${esc(location.hostname)}</b>.</span></label>
+      <label>reCAPTCHA Secret key<span class="pw"><input name="recaptchaSecret" type="password" autocomplete="new-password" placeholder="${st.adaRahasiaRc ? 'Tersimpan. Kosongkan jika tidak diubah.' : 'Secret key dari halaman reCAPTCHA'}">${tombolMata()}</span></label>
+    </div>
     <label>Firebase Database URL (realtime)<input name="firebaseUrl" value="${esc(st.firebaseUrl)}" placeholder="https://nama-default-rtdb.asia-southeast1.firebasedatabase.app" autocomplete="off" spellcheck="false"><span class="hint">Opsional. Tanpa ini, dashboard dan widget memakai polling (jeda 4 detik). Panduan ada di Docs bagian Realtime.</span></label>
     <label>Firebase Database secret<span class="pw"><input name="firebaseSecret" type="password" autocomplete="new-password" placeholder="${st.adaRahasia ? 'Tersimpan. Kosongkan jika tidak diubah.' : 'Firebase Console > Project settings > Service accounts > Database secrets'}">${tombolMata()}</span><span class="hint">Hanya dipakai server Apps Script untuk mengirim ping. Tidak pernah dikirim ke browser.</span></label>
     <button class="p">Simpan</button></form></section>
@@ -670,7 +742,8 @@ function sistemHtml() {
 }
 function bindSistem(el) {
   const pk = data.pakets || [], kirim = async arr => { await api('savePaket', { daftar: arr }); await segarkan(); tampil(true); toast('Paket tersimpan'); };
-  $('#sf').onsubmit = e => { e.preventDefault(); coba(async () => { await api('saveSetting', { googleClientId: e.target.googleClientId.value, googleLogin: e.target.googleLogin.checked, firebaseUrl: e.target.firebaseUrl.value, firebaseSecret: e.target.firebaseSecret.value }); await segarkan(); toast('Tersimpan'); kartuGoogle(true); mulaiRealtime(); }); };
+  $('#sf').captchaMode.onchange = e => { $('#rcf').hidden = e.target.value !== 'recaptcha'; };
+  $('#sf').onsubmit = e => { e.preventDefault(); coba(async () => { await api('saveSetting', { googleClientId: e.target.googleClientId.value, googleLogin: e.target.googleLogin.checked, firebaseUrl: e.target.firebaseUrl.value, firebaseSecret: e.target.firebaseSecret.value, captchaMode: e.target.captchaMode.value, recaptchaSite: e.target.recaptchaSite.value, recaptchaSecret: e.target.recaptchaSecret.value }); await segarkan(); toast('Tersimpan'); kartuGoogle(true); mulaiRealtime(); }); };
   const fp = (p, i) => form(p ? 'Ubah paket' : 'Tambah paket', [['nama', 'Nama paket', 'text', p?.nama], ['maxWidget', 'Maks. widget', 'number', p?.maxWidget ?? 2], ['maxAgen', 'Maks. user', 'number', p?.maxAgen ?? 3], ['hari', 'Masa aktif (hari)', 'number', p?.hari ?? 30], ['harga', 'Harga (Rp, 0 = gratis)', 'number', p?.harga ?? 0]],
     d => { const a = pk.map(x => ({ ...x })); if (p) a[i] = { ...a[i], ...d }; else a.push(d); return kirim(a); });
   $('#pkb').onclick = () => fp();

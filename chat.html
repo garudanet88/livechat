@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Live Chat</title>
+<style>html,body{height:100%;margin:0;background:#f3f4f6;font-family:system-ui,sans-serif}</style></head>
+<body><script src="config.js"></script>
+<script>
+(function () {
+  var w = new URLSearchParams(location.search).get('w') || '';
+  if (!/^[\w-]{3,40}$/.test(w)) { document.body.textContent = 'Widget tidak ditemukan.'; return; }
+  var s = document.createElement('script');
+  s.async = true; s.src = 'widget.js';
+  s.setAttribute('data-widget-id', w); s.setAttribute('data-api', IS_PREVIEW ? 'preview' : GAS_URL); s.setAttribute('data-full', '1');
+  document.body.appendChild(s);
+})();
+</script></body></html>
