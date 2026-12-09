@@ -198,3 +198,4 @@ code{background:var(--card2);padding:1px 6px;border-radius:6px;font-size:12px}
 a.btn{display:inline-flex;align-items:center;min-height:40px;padding:6px 14px;border:1px solid var(--bd);border-radius:10px;background:var(--card2);color:var(--tx);text-decoration:none}
 .pw input[readonly]{color:var(--mu)}
 @media(max-width:1180px){.pvcol{position:static}}
+.cs .soal{font-weight:600}.cr{margin-bottom:12px}.login .tk,#modal .tk{min-height:32px;padding:0 8px}

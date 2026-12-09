@@ -29,7 +29,7 @@
     CacheService: { getScriptCache: () => cache },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Session: { getScriptTimeZone: () => 'local' },
-    MailApp: { sendEmail() {} }, ContentService: {},
+    MailApp: { sendEmail(to, sub, body) { window.__lastMail = { to, sub, body }; } }, ContentService: {},
     /* tiruan verifikasi token Google: kredensial demo berbentuk "demo:email" */
     UrlFetchApp: { fetchAll: rs => { /* ditunda sebentar agar data preview sudah tersimpan sebelum klien lain mengambilnya */ setTimeout(() => rs.forEach(r => fetch(r.url, { method: String(r.method || 'get').toUpperCase(), headers: r.contentType ? { 'Content-Type': r.contentType } : {}, body: r.payload }).catch(() => {})), 80); return rs.map(() => ({ getResponseCode: () => 200, getContentText: () => '' })); }, fetch: (url, o) => { if (/recaptcha\/api\/siteverify/.test(url)) { const ok = o && o.payload && o.payload.response === 'demo-recaptcha-ok'; return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ success: ok }) }; } const c = decodeURIComponent(String(url).split('id_token=')[1] || ''), ok = /^demo:[^@\s]+@[^@\s]+$/.test(c); return { getResponseCode: () => ok ? 200 : 400, getContentText: () => JSON.stringify(ok ? { aud: 'demo.apps.googleusercontent.com', email: c.slice(5), email_verified: 'true', exp: String(Date.now() / 1000 + 3600) } : { error: 'invalid_token' }) }; } },
     Utilities: {
@@ -56,7 +56,7 @@
   });
   function seed(api) {
     api.setupDatabase();
-    db.s.Users[1][9] = '';
+    db.s.Users[1][9] = ''; db.s.Users[1][11] = 'super@example.com';
     const H = 36e5, D = 864e5, t = Date.now(), I = api.insert_;
     I('Tenants', { id: 'T1', nama: 'Toko Contoh', email: '', paket: 'Pro', aktifSampai: String(t + 90 * D), status: 'aktif', maxWidget: '5', maxAgen: '10', dibuat: String(t) });
     db.p.SETTING = JSON.stringify({ googleClientId: 'demo.apps.googleusercontent.com', googleLogin: true });

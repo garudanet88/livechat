@@ -148,37 +148,67 @@ function formPassword(wajib) {
 }
 
 /* ---------- login ---------- */
+/* ---------- captcha (soal teks atau reCAPTCHA) dipakai login dan lupa password ---------- */
+function captchaUI(host) {
+  host.innerHTML = `<div class="cs"><label><span class="between row" style="margin-bottom:0"><span class="soal">Captcha</span><button type="button" class="g tk rc">${ic('refresh', 's')} Ganti soal</button></span><input name="captcha" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Jawaban"></label></div><div class="cr" hidden><div class="rcbox"></div></div>`;
+  let cp = null, token = '', rcId = null;
+  const q = s => $(s, host);
+  const baru = () => coba(async () => {
+    cp = await api('captcha'); token = '';
+    const rc = cp.tipe === 'recaptcha'; q('.cs').hidden = rc; q('.cr').hidden = !rc; q('[name=captcha]').required = !rc; q('[name=captcha]').value = '';
+    if (!rc) { q('.soal').textContent = cp.soal; return; }
+    if (IS_PREVIEW) { q('.rcbox').innerHTML = '<label class="cek rcfake"><input type="checkbox" class="rcok"> Saya bukan robot (demo reCAPTCHA)</label>'; q('.rcok').onchange = e => { token = e.target.checked ? 'demo-recaptcha-ok' : ''; }; return; }
+    try {
+      if (!window.grecaptcha) await muat('https://www.google.com/recaptcha/api.js?render=explicit');
+      await new Promise(ok => grecaptcha.ready(ok));
+      if (rcId !== null) { grecaptcha.reset(rcId); return; }
+      rcId = grecaptcha.render(q('.rcbox'), { sitekey: cp.siteKey, theme: tema === 'dark' ? 'dark' : 'light', callback: t => { token = t; }, 'expired-callback': () => { token = ''; } });
+    } catch (x) { q('.rcbox').innerHTML = '<span class="mu s">reCAPTCHA tidak dapat dimuat. Periksa koneksi atau pemblokir iklan.</span>'; }
+  });
+  q('.rc').onclick = baru; baru();
+  return { baru, nilai: () => ({ captcha: cp && cp.tipe === 'recaptcha' ? token : q('[name=captcha]').value, captchaId: cp && cp.id }) };
+}
+
+/* ---------- lupa password: kode 6 digit lewat email ---------- */
+function lupaPassword(username) {
+  const m = modal(`<h1>Lupa password</h1><p class="mu s" style="margin-top:0">Masukkan username Anda. Kode 6 digit dikirim ke email pemulihan akun (email yang diisi di Pengaturan, email Google yang tertaut, atau email perusahaan untuk admin).</p>
+    <form id="lp1"><label>Username<input name="username" required autocapitalize="none" spellcheck="false" value="${esc(username || '')}" autocomplete="username"></label><div id="lcap"></div><div class="row"><button class="p">Kirim kode</button><button type="button" class="batal">Batal</button></div></form>`);
+  $('.batal', m).onclick = () => m.remove();
+  const cap = captchaUI($('#lcap', m)); let nama = '';
+  const langkah2 = () => {
+    $('.box', m).innerHTML = `<h1>Masukkan kode</h1><p class="mu s" style="margin-top:0">Jika akun terdaftar dan punya email pemulihan, kode sudah dikirim (berlaku 15 menit). Periksa juga folder spam. Jika tidak ada email pemulihan, hubungi admin perusahaan Anda; super admin dapat mereset lewat Apps Script.</p>
+      ${IS_PREVIEW && window.__lastMail ? `<p class="chip ok" style="white-space:normal">Mode preview, kode: <b id="pvk">${esc((window.__lastMail.body.match(/\d{6}/) || [''])[0])}</b></p>` : ''}
+      <form id="lp2"><label>Kode 6 digit<input name="kode" inputmode="numeric" maxlength="6" required autocomplete="one-time-code" placeholder="123456"></label>${fieldHtml(['baru', 'Password baru (minimal 8 karakter)', 'password'])}${fieldHtml(['ulang', 'Ulangi password baru', 'password'])}<div class="row"><button class="p">Simpan password baru</button><button type="button" class="batal">Batal</button></div></form>`;
+    $('.batal', m).onclick = () => m.remove();
+    $('#lp2', m).onsubmit = e => {
+      e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); if (d.baru !== d.ulang) return toast('Konfirmasi password tidak sama.');
+      const b = $('.p', e.target); b.disabled = true;
+      api('lupaReset', { username: nama, kode: d.kode, baru: d.baru }).then(() => { m.remove(); toast('Password diubah. Silakan masuk.'); }).catch(x => { toast(x.message); b.disabled = false; });
+    };
+  };
+  $('#lp1', m).onsubmit = e => {
+    e.preventDefault(); const b = $('.p', e.target); b.disabled = true; nama = e.target.username.value.trim();
+    api('lupaKode', { username: nama, ...cap.nilai() }).then(langkah2).catch(x => { toast(x.message); b.disabled = false; cap.baru(); });
+  };
+}
+
 async function layarLogin() {
   clearTimeout(timer); clearInterval(hbTimer);
   $('#app').innerHTML = `<div class="login"><div class="card"><div class="logo">${ic('chat', 'l')}</div><h1 style="text-align:center;margin-bottom:16px">Masuk ke LiveChat</h1><form>
   <label>Username<input name="username" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
   <label>Password<span class="pw"><input name="password" type="password" autocomplete="current-password" required>${tombolMata()}</span></label>
-  <div id="cs"><label><span class="between row" style="margin-bottom:0"><span id="soal">Captcha</span><button type="button" class="g tk" id="rc">${ic('refresh', 's')} Ganti soal</button></span><input name="captcha" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Jawaban"></label></div>
-  <div id="cr" hidden><div id="rcbox"></div></div>
+  <div class="row between" style="margin:-4px 0 10px"><span></span><button type="button" class="g tk" id="lupa">Lupa password?</button></div>
+  <div id="cap"></div>
   <button class="p">Masuk</button></form>
   <div id="gwrap" hidden><div class="atau"><span>atau</span></div><div id="gbtn"></div></div>
   ${IS_PREVIEW ? '<p class="mu s">Mode preview. Super admin: admin / admin123. Admin perusahaan: owner / admin123 (tautan Google demo: owner@example.com). Agen: peserta / peserta123. <a href="demo.html" target="_blank" rel="noopener">Buka demo widget</a></p>' : ''}</div></div>`;
-  let cp;
-  let rcToken = '', rcId = null;
-  const baru = () => coba(async () => {
-    cp = await api('captcha'); rcToken = '';
-    const rc = cp.tipe === 'recaptcha'; $('#cs').hidden = rc; $('#cr').hidden = !rc; $('[name=captcha]').required = !rc;
-    if (!rc) { $('#soal').textContent = cp.soal; return; }
-    if (IS_PREVIEW) { $('#rcbox').innerHTML = '<label class="cek rcfake"><input type="checkbox" id="rcok"> Saya bukan robot (demo reCAPTCHA)</label>'; $('#rcok').onchange = e => { rcToken = e.target.checked ? 'demo-recaptcha-ok' : ''; }; return; }
-    if (rcId !== null && window.grecaptcha) { grecaptcha.reset(rcId); return; }
-    try {
-      if (!window.grecaptcha) await muat('https://www.google.com/recaptcha/api.js?render=explicit');
-      await new Promise(ok => grecaptcha.ready(ok));
-      rcId = grecaptcha.render($('#rcbox'), { sitekey: cp.siteKey, theme: tema === 'dark' ? 'dark' : 'light', callback: t => { rcToken = t; }, 'expired-callback': () => { rcToken = ''; } });
-    } catch (x) { $('#rcbox').innerHTML = '<span class="mu s">reCAPTCHA tidak dapat dimuat. Periksa koneksi atau pemblokir iklan.</span>'; }
-  });
-  await baru();
-  $('#rc').onclick = () => { $('[name=captcha]').value = ''; baru(); };
+  const cap = captchaUI($('#cap'));
+  $('#lupa').onclick = () => lupaPassword($('[name=username]').value);
   const sukses = async r => { session = r.session; lc.set('lc_s', session); user = r.user; await masuk(); };
   $('form').onsubmit = async e => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), btn = $('.p', e.target); btn.disabled = true;
-    try { await sukses(await api('login', { ...f, captcha: cp.tipe === 'recaptcha' ? rcToken : f.captcha, captchaId: cp.id })); }
-    catch (x) { toast(x.message); btn.disabled = false; e.target.captcha.value = ''; baru(); }
+    try { await sukses(await api('login', { username: f.username, password: f.password, ...cap.nilai() })); }
+    catch (x) { toast(x.message); btn.disabled = false; cap.baru(); }
   };
   try {
     const c = await api('authConfig');
@@ -483,18 +513,30 @@ const HAL = {
   },
 
   kontak(el) {
+    /* Kontak tersimpan (CRUD penuh) + kontak otomatis dari chat yang belum disimpan */
+    const simpan = data.contacts || [], kunci = x => String(x.email || '').toLowerCase() || x.vid || '';
+    const adaK = new Set(simpan.flatMap(c => [String(c.email || '').toLowerCase(), c.vid].filter(Boolean)));
     const peta = {};
-    [...data.convs].sort((a, b) => a.diperbarui - b.diperbarui).forEach(c => { const k = c.email || c.vid || c.id, o = peta[k] || { n: 0 }; peta[k] = { ...c, n: o.n + 1 }; });
-    const all = Object.values(peta).sort((a, b) => b.diperbarui - a.diperbarui);
-    el.innerHTML = kepala('Kontak', `<button id="csv">${ic('download', 's')} Ekspor CSV</button>`) + `<div class="mb"><input id="kq" type="search" placeholder="Cari nama atau email..." aria-label="Cari kontak" value="${esc(tabKontak)}"></div><div class="card tabel stack" id="kt"></div>`;
+    [...data.convs].sort((a, b) => a.diperbarui - b.diperbarui).forEach(c => { const k = String(c.email || '').toLowerCase() || c.vid || c.id, o = peta[k] || { n: 0 }; peta[k] = { ...c, n: o.n + 1 }; });
+    const auto = Object.values(peta).filter(c => !adaK.has(String(c.email || '').toLowerCase()) && !adaK.has(c.vid)).map(c => ({ auto: true, id: c.id, nama: nm(c), email: c.email || '', vid: c.vid || '', ua: c.ua, n: c.n, diperbarui: c.diperbarui }));
+    const jml = c => data.convs.filter(x => (c.email && String(x.email || '').toLowerCase() === c.email) || (c.vid && x.vid === c.vid)).length;
+    const all = [...simpan.map(c => ({ ...c, n: jml(c) })), ...auto].sort((a, b) => b.diperbarui - a.diperbarui);
+    el.innerHTML = kepala('Kontak', `<button id="csv">${ic('download', 's')} Ekspor CSV</button><button class="p" data-a="baru">${ic('userplus', 's')} Tambah kontak</button>`) + `<div class="mb"><input id="kq" type="search" placeholder="Cari nama, email, telepon, perusahaan, tag..." aria-label="Cari kontak" value="${esc(tabKontak)}"></div><div class="card tabel stack" id="kt"></div>`;
     const gambar = () => {
-      const q = tabKontak.toLowerCase(), l = all.filter(c => (c.nama + c.email + c.vid).toLowerCase().includes(q));
-      $('#kt').innerHTML = l.length ? `<table><thead><tr><th>Nama</th><th>Email</th><th>Chat</th><th>Perangkat</th><th>Terakhir</th></tr></thead><tbody>${l.map(c => `<tr data-a="buka" data-id="${esc(c.id)}"><td data-l="Nama"><div class="vis">${av(nm(c), 's')}<span>${esc(nm(c))}</span></div></td><td data-l="Email">${esc(c.email || '-')}</td><td data-l="Chat">${c.n}</td><td data-l="Perangkat">${esc(c.ua || '-')}</td><td data-l="Terakhir">${tgl(c.diperbarui)}</td></tr>`).join('')}</tbody></table>` : kosong('Belum ada kontak.', 'contacts');
+      const q = tabKontak.toLowerCase(), l = all.filter(c => [c.nama, c.email, c.telepon, c.perusahaan, c.tag, c.vid].join(' ').toLowerCase().includes(q));
+      $('#kt').innerHTML = l.length ? `<table><thead><tr><th>Nama</th><th>Email</th><th>Telepon</th><th>Perusahaan</th><th>Tag</th><th>Chat</th><th>Diperbarui</th><th></th></tr></thead><tbody>${l.map(c => `<tr><td data-l="Nama"><div class="vis">${av(c.nama, 's')}<span>${esc(c.nama)}${c.auto ? ' <span class="chip">dari chat</span>' : ''}</span></div></td><td data-l="Email">${esc(c.email || '-')}</td><td data-l="Telepon">${esc(c.telepon || '-')}</td><td data-l="Perusahaan">${esc(c.perusahaan || '-')}</td><td data-l="Tag">${c.tag ? `<span class="chip">${esc(c.tag)}</span>` : '-'}</td><td data-l="Chat">${c.n || 0}</td><td data-l="Diperbarui">${tgl(c.diperbarui)}</td><td><div class="row">${c.n ? `<button data-a="chat" data-id="${esc(c.id)}" aria-label="Buka chat ${esc(c.nama)}">${ic('inbox', 's')}</button>` : ''}${c.auto ? `<button data-a="simpanAuto" data-id="${esc(c.id)}">${ic('plus', 's')} Simpan</button>` : `<button data-a="edit" data-id="${esc(c.id)}" aria-label="Edit ${esc(c.nama)}">${ic('edit', 's')}</button><button class="d" data-a="hapus" data-id="${esc(c.id)}" aria-label="Hapus ${esc(c.nama)}">${ic('trash', 's')}</button>`}</div></td></tr>`).join('')}</tbody></table>` : kosong('Belum ada kontak. Klik Tambah kontak.', 'contacts');
     };
     gambar();
     $('#kq').oninput = e => { tabKontak = e.target.value; gambar(); };
-    acts.buka = id => go('inbox', id); bindActs(el);
-    $('#csv').onclick = () => unduhCsv('kontak.csv', ['Nama', 'Email', 'Jumlah chat', 'Perangkat', 'Terakhir'], all.map(c => [nm(c), c.email, c.n, c.ua, new Date(Number(c.diperbarui)).toISOString()]));
+    const f = (c, awal) => form(c ? 'Edit kontak' : 'Tambah kontak', [
+      ['nama', 'Nama', 'text', c?.nama || awal?.nama || ''], ['email', 'Email', 'email', c?.email || awal?.email || ''], ['telepon', 'Telepon', 'tel', c?.telepon || ''],
+      ['perusahaan', 'Perusahaan', 'text', c?.perusahaan || ''], ['tag', 'Tag', 'text', c?.tag || '', null, 'Contoh: pelanggan, prospek, vip'], ['catatan', 'Catatan', 'area', c?.catatan || '']
+    ], async d => { await api('saveContact', { data: { ...d, id: c?.id, vid: c?.vid || awal?.vid || '' } }); await segarkan(); tampil(true); toast('Kontak tersimpan'); });
+    acts.baru = () => f(); acts.edit = id => f(simpan.find(c => c.id === id));
+    acts.simpanAuto = id => f(null, auto.find(c => c.id === id));
+    acts.hapus = async id => { const c = simpan.find(x => x.id === id); if (!await tanya('Hapus kontak ' + c.nama + '? Riwayat chat tidak ikut terhapus.', 'Hapus')) return; await api('remove', { jenis: 'contact', id }); await segarkan(); tampil(true); toast('Kontak dihapus'); };
+    acts.chat = id => { const c = all.find(x => x.id === id), cv = data.convs.find(x => x.id === id) || data.convs.find(x => (c.email && String(x.email || '').toLowerCase() === c.email) || (c.vid && x.vid === c.vid)); if (cv) go('inbox', cv.id); }; bindActs(el);
+    $('#csv').onclick = () => unduhCsv('kontak.csv', ['Nama', 'Email', 'Telepon', 'Perusahaan', 'Tag', 'Catatan', 'Jumlah chat', 'Diperbarui'], all.map(c => [c.nama, c.email, c.telepon || '', c.perusahaan || '', c.tag || '', c.catatan || '', c.n || 0, new Date(Number(c.diperbarui)).toISOString()]));
   },
 
   laporan(el) {
@@ -653,28 +695,29 @@ const HAL = {
 
   tim(el) {
     const ags = data.users;
-    el.innerHTML = kepala('Tim', `<button class="p" data-a="agenBaru">${ic('userplus', 's')} Tambah agen</button>`) + `<div class="card tabel stack"><table><thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Widget</th><th>Status</th><th></th></tr></thead><tbody>${ags.map(u => `<tr><td data-l="Nama"><div class="vis">${av(u.nama, 's', presence[u.id] || '')}<span>${esc(u.nama)}</span></div></td><td data-l="Username">${esc(u.username)}</td><td data-l="Peran">${esc(u.role)}</td><td data-l="Widget">${u.widgets ? esc(u.widgets.split(',').map(namaWidget).join(', ')) : 'Semua'}</td><td data-l="Status"><span class="chip ${u.status === 'aktif' ? 'ok' : 'bad'}">${esc(u.status)}</span> <span class="mu s">${presence[u.id] || 'offline'}</span></td><td><button data-a="edit" data-id="${esc(u.id)}" aria-label="Edit">${ic('edit', 's')}</button></td></tr>`).join('')}</tbody></table></div>`;
+    el.innerHTML = kepala('Tim', `<button class="p" data-a="agenBaru">${ic('userplus', 's')} Tambah agen</button>`) + `<div class="card tabel stack"><table><thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Widget</th><th>Status</th><th></th></tr></thead><tbody>${ags.map(u => `<tr><td data-l="Nama"><div class="vis">${av(u.nama, 's', presence[u.id] || '')}<span>${esc(u.nama)}</span></div></td><td data-l="Username">${esc(u.username)}</td><td data-l="Peran">${esc(u.role)}</td><td data-l="Widget">${u.widgets ? esc(u.widgets.split(',').map(namaWidget).join(', ')) : 'Semua'}</td><td data-l="Status"><span class="chip ${u.status === 'aktif' ? 'ok' : 'bad'}">${esc(u.status)}</span> <span class="mu s">${presence[u.id] || 'offline'}</span></td><td><div class="row"><button data-a="edit" data-id="${esc(u.id)}" aria-label="Edit ${esc(u.nama)}">${ic('edit', 's')}</button>${u.role === 'admin' || u.id === user.id ? '' : `<button class="d" data-a="hapusAgen" data-id="${esc(u.id)}" aria-label="Hapus ${esc(u.nama)}">${ic('trash', 's')}</button>`}</div></td></tr>`).join('')}</tbody></table></div>`;
     const f = u => form(u ? 'Edit agen' : 'Tambah agen', [
       ...(u ? [] : [['username', 'Username']]), ['nama', 'Nama', 'text', u?.nama], ['password', u ? 'Password baru (kosongkan bila tetap)' : 'Password (minimal 8 karakter)', 'password'],
       ['widgets', 'Widget yang ditangani', 'multi', u?.widgets || '', data.widgets.map(w => [w.id, w.nama]), 'Tidak dicentang = semua widget'],
       ...(u && u.id !== user.id ? [['status', 'Status akun', 'pilih', u.status, [['aktif', 'Aktif'], ['nonaktif', 'Nonaktif']]]] : [])
     ], async d => { await api('saveUser', { data: { ...d, id: u?.id } }); await segarkan(); tampil(true); toast('Tersimpan'); });
     acts.agenBaru = () => f(); acts.edit = id => f(ags.find(u => u.id === id));
+    acts.hapusAgen = async id => { const u = ags.find(x => x.id === id); if (!await tanya('Hapus agen ' + u.nama + '? Chat yang ia tangani menjadi tanpa agen.', 'Hapus')) return; await api('remove', { jenis: 'user', id }); await segarkan(); tampil(true); toast('Agen dihapus'); };
     bindActs(el);
   },
 
   pengaturan(el) {
     const sa = user.role === 'superadmin', t = data.tenant;
     el.innerHTML = kepala('Pengaturan') + `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
-    <section class="card pad"><h2>Profil</h2><form id="pf" style="margin-top:10px"><label>Nama<input name="nama" value="${esc(user.nama)}" required></label><p class="mu s">Username: ${esc(user.username)} · Peran: ${esc(user.role)}</p><div class="row"><button class="p">Simpan</button><button type="button" id="pw">${ic('lock', 's')} Ganti password</button></div></form></section>
+    <section class="card pad"><h2>Profil</h2><form id="pf" style="margin-top:10px"><label>Nama<input name="nama" value="${esc(user.nama)}" required></label><label>Email pemulihan password<input name="emailPulih" type="email" value="${esc(user.emailPulih || '')}" autocomplete="email" placeholder="nama@email.com"><span class="hint">Kode reset dikirim ke sini jika Anda lupa password.</span></label><p class="mu s">Username: ${esc(user.username)} · Peran: ${esc(user.role)}</p><div class="row"><button class="p">Simpan</button><button type="button" id="pw">${ic('lock', 's')} Ganti password</button></div></form></section>
     <section class="card pad"><h2>Tampilan & notifikasi</h2><div style="margin-top:10px"><div class="row mb"><span>Tema</span><div class="seg"><button data-t="dark" class="${tema === 'dark' ? 'on' : ''}">${ic('moon', 's')} Gelap</button><button data-t="light" class="${tema === 'light' ? 'on' : ''}">${ic('sun', 's')} Terang</button></div></div>
     <label class="cek"><input type="checkbox" id="snd" ${suara ? 'checked' : ''}>Bunyi saat ada pesan baru</label><div class="row"><button id="ntf">${ic('bell', 's')} Aktifkan notifikasi desktop</button><button id="pwa">${ic('phone', 's')} Pasang aplikasi</button></div></div></section>
     <section class="card pad"><h2>Login dengan Google</h2><div id="gl" style="margin-top:10px"><span class="mu s">Memuat…</span></div></section>
     ${sa ? sistemHtml() : ''}
     ${sa ? '' : `<section class="card pad"><h2>Perusahaan</h2><form id="cf" style="margin-top:10px"><p><b>${esc(t.nama)}</b><br><span class="mu s">Paket ${esc(t.paket)} · aktif sampai ${tgl(t.aktifSampai)} · maks. ${esc(t.maxWidget)} widget, ${esc(t.maxAgen)} user</span></p>${user.role === 'admin' ? `<label>Email notifikasi chat baru<input type="email" name="email" value="${esc(t.email)}" placeholder="nama@perusahaan.com"><span class="hint">Setiap chat baru dikirim ke email ini (ada kuota harian Google).</span></label><button class="p">Simpan</button>` : ''}</form></section>`}
-    <p class="mu s" style="grid-column:1/-1">Versi dashboard 5.0 (Chat Widget, captcha dinamis, realtime, login Google)</p>
+    <p class="mu s" style="grid-column:1/-1">Versi dashboard 6.0 (Chat Widget, captcha dinamis, realtime, login Google)</p>
     </div>`;
-    $('#pf').onsubmit = e => { e.preventDefault(); coba(async () => { await api('saveProfile', { nama: e.target.nama.value }); user.nama = e.target.nama.value; toast('Tersimpan'); }); };
+    $('#pf').onsubmit = e => { e.preventDefault(); coba(async () => { await api('saveProfile', { nama: e.target.nama.value, emailPulih: e.target.emailPulih.value }); user.nama = e.target.nama.value; user.emailPulih = e.target.emailPulih.value.trim().toLowerCase(); toast('Tersimpan'); }); };
     $('#pw').onclick = () => formPassword(false);
     $$('[data-t]', el).forEach(b => b.onclick = () => { if (tema !== b.dataset.t) gantiTema(); });
     $('#snd').onchange = e => { suara = e.target.checked; lc.set('lc_suara', suara ? '1' : '0'); if (suara) bunyi(); };
@@ -703,6 +746,7 @@ const HAL = {
       sel.onchange = () => { const p = pk.find(x => x.nama === sel.value); if (!p) return; const fm = sel.form; fm.elements.maxWidget.value = p.maxWidget; fm.elements.maxAgen.value = p.maxAgen; if (!t) fm.elements.tambahHari.value = p.hari; };
     };
     acts.internal = () => f(null, { paket: 'Internal', nama: 'Web promosi sendiri' }); acts.baru = () => f(); acts.edit = id => f(ts.find(t => t.id === id));
+    acts.hapus = id => { const t = ts.find(x => x.id === id); form('Hapus perusahaan', [['konfirmasi', `Ketik <b>${esc(t.nama)}</b> untuk konfirmasi`, 'text', '', null, 'Semua user, widget, chat, pesan, kontak, dan statistik perusahaan ini dihapus permanen dan tidak dapat dikembalikan.']], async d => { await api('hapusTenant', { id, konfirmasi: d.konfirmasi }); await segarkan(); tampil(true); toast('Perusahaan dihapus'); }, { ok: 'Hapus permanen' }); };
     bindActs(el);
   }
 };
