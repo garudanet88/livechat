@@ -20,6 +20,7 @@
   try { chat = JSON.parse(lsGet(KEY)); } catch (e) {}
   const simpan = () => lsSet(KEY, chat ? JSON.stringify(chat) : null);
   const muatPreview = () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = base + 'preview.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  function galatHalaman(t) { const d = document.createElement('div'); d.style.cssText = 'font:15px system-ui,sans-serif;padding:24px;max-width:480px;margin:10vh auto;background:#fff;border-radius:12px;color:#111;box-shadow:0 2px 12px #0002'; d.textContent = t; document.body.appendChild(d); }
   async function api(action, data) {
     let j;
     if (API === 'preview') { if (!window.previewApi) await muatPreview(); j = await window.previewApi(action, data || {}); }
@@ -165,10 +166,10 @@
       window.addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.lc !== 'cfg') return; cfg = e.data.cfg; bangun(); });
       parent.postMessage({ lc: 'ready' }, location.origin); return;
     }
-    try { cfg = await api('wConfig', { widgetId: WID, host: FULL ? '*langsung' : location.hostname }); } catch (e) { console.warn('LiveChat:', e.message); return; }
+    try { cfg = await api('wConfig', { widgetId: WID, host: FULL ? '*langsung' : location.hostname }); } catch (e) { console.warn('LiveChat:', e.message); if (FULL) galatHalaman('Chat tidak dapat dimuat: ' + e.message); return; }
     try { vid = lsGet('lc_vid'); if (!/^V\d{10,20}$/.test(vid || '')) { vid = 'V' + Date.now() + String(Math.floor(Math.random() * 1e4)).padStart(4, '0'); lsSet('lc_vid', vid); } } catch (e) {}
     if (!vid) vid = 'V' + Date.now() + '0000';
-    bangun();
+    try { bangun(); } catch (e) { console.error('LiveChat:', e); if (FULL) galatHalaman('Chat gagal ditampilkan: ' + e.message); }
   }
   let kbBound = false;
   function bangun() {

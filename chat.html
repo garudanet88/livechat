@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Live Chat</title>
 <style>html,body{height:100%;margin:0;background:#f3f4f6;font-family:system-ui,sans-serif}</style></head>
-<body><script src="config.js"></script>
+<body><noscript>Aktifkan JavaScript untuk memakai chat.</noscript><script src="config.js"></script>
 <script>
 (function () {
   var w = new URLSearchParams(location.search).get('w') || '';
@@ -9,6 +9,7 @@
   var s = document.createElement('script');
   s.async = true; s.src = 'widget.js';
   s.setAttribute('data-widget-id', w); s.setAttribute('data-api', IS_PREVIEW ? 'preview' : GAS_URL); s.setAttribute('data-full', '1');
+  s.onerror = function () { document.body.textContent = 'File widget.js tidak dapat dimuat. Pastikan widget.js ada di folder yang sama dengan chat.html.'; };
   document.body.appendChild(s);
 })();
 </script></body></html>

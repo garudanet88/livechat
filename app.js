@@ -715,7 +715,7 @@ const HAL = {
     <section class="card pad"><h2>Login dengan Google</h2><div id="gl" style="margin-top:10px"><span class="mu s">Memuat…</span></div></section>
     ${sa ? sistemHtml() : ''}
     ${sa ? '' : `<section class="card pad"><h2>Perusahaan</h2><form id="cf" style="margin-top:10px"><p><b>${esc(t.nama)}</b><br><span class="mu s">Paket ${esc(t.paket)} · aktif sampai ${tgl(t.aktifSampai)} · maks. ${esc(t.maxWidget)} widget, ${esc(t.maxAgen)} user</span></p>${user.role === 'admin' ? `<label>Email notifikasi chat baru<input type="email" name="email" value="${esc(t.email)}" placeholder="nama@perusahaan.com"><span class="hint">Setiap chat baru dikirim ke email ini (ada kuota harian Google).</span></label><button class="p">Simpan</button>` : ''}</form></section>`}
-    <p class="mu s" style="grid-column:1/-1">Versi dashboard 6.0 (Chat Widget, captcha dinamis, realtime, login Google)</p>
+    <p class="mu s" style="grid-column:1/-1">Versi dashboard 6.1 (Chat Widget, captcha dinamis, realtime, login Google)</p>
     </div>`;
     $('#pf').onsubmit = e => { e.preventDefault(); coba(async () => { await api('saveProfile', { nama: e.target.nama.value, emailPulih: e.target.emailPulih.value }); user.nama = e.target.nama.value; user.emailPulih = e.target.emailPulih.value.trim().toLowerCase(); toast('Tersimpan'); }); };
     $('#pw').onclick = () => formPassword(false);
