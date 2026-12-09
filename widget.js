@@ -8,7 +8,7 @@
   const WID = el.dataset.widgetId, API = el.dataset.api, base = new URL('.', el.src).href, KEY = 'lc_chat_' + WID;
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
-  let pertama = false, chat = null, cfg, versi = '', buka = false, timer, diam = 0, jumlahAgen = 0, sibuk = false, belum = 0, vid = null, beat = null, halamanTerakhir = '', pesanCache = [], teaserPesan = '';
+  let rtEs = null, rtOn = false, rtKey = '', aktifTs = 0, pertama = false, chat = null, cfg, versi = '', buka = false, timer, diam = 0, jumlahAgen = 0, sibuk = false, belum = 0, vid = null, beat = null, halamanTerakhir = '', pesanCache = [], teaserPesan = '';
   try { chat = JSON.parse(lsGet(KEY)); } catch (e) {}
   const simpan = () => lsSet(KEY, chat ? JSON.stringify(chat) : null);
   const muatPreview = () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = base + 'preview.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
@@ -71,18 +71,34 @@
     if (dekat || buka) box.scrollTop = box.scrollHeight;
   }
   function tampilBadge() { const b = $('.titik'); b.hidden = !belum; b.textContent = belum > 9 ? '9+' : belum; }
+  /* realtime: Firebase hanya mengirim ping; pesan tetap diambil lewat API */
+  function rtTutup() { if (rtEs) rtEs.close(); rtEs = null; rtOn = false; rtKey = ''; }
+  function rtAtur() {
+    const perlu = !!(cfg && cfg.rt && chat && window.EventSource && (buka || Date.now() - aktifTs < 300000));
+    if (rtEs && (!perlu || rtKey !== chat.convId)) rtTutup();
+    if (!perlu || rtEs) return;
+    let awal = true, terakhir; rtKey = chat.convId;
+    rtEs = new EventSource(cfg.rt + '/p/' + encodeURIComponent(rtKey) + '.json');
+    rtEs.onopen = () => { rtOn = true; }; rtEs.onerror = () => { rtOn = false; };
+    const dapat = e => {
+      try { const v = JSON.parse(e.data).data; if (awal) { awal = false; terakhir = v; return; } if (v === terakhir) return; terakhir = v; } catch (x) { return; }
+      aktifTs = Date.now(); poll();
+    };
+    rtEs.addEventListener('put', dapat); rtEs.addEventListener('patch', dapat);
+  }
   async function poll() {
     clearTimeout(timer);
     if (chat && !document.hidden && !sibuk) {
       try {
         const r = await api('wPoll', { convId: chat.convId, token: chat.token, versi });
-        if (r.sama) diam++; else { diam = 0; versi = r.versi; render(r.pesan); $('.nilai').hidden = !(r.status === 'closed' && !r.rating); $('.terima').hidden = !(r.rating); }
+        if (r.sama) diam++; else { diam = 0; aktifTs = Date.now(); versi = r.versi; render(r.pesan); $('.nilai').hidden = !(r.status === 'closed' && !r.rating); $('.terima').hidden = !(r.rating); }
       } catch (e) {
         if (e.message === 'CHAT_HILANG') { chat = null; simpan(); jumlahAgen = 0; render([]); $('.identitas').hidden = !perluForm(); }
         diam++;
       }
     }
-    timer = setTimeout(poll, buka ? (diam > 10 ? 10000 : 4000) : 30000);
+    rtAtur();
+    timer = setTimeout(poll, rtOn ? (buka ? 20000 : 30000) : buka ? (diam > 10 ? 10000 : 4000) : 30000);
   }
   const perluForm = () => cfg.prechat !== 'tidak' && !chat;
   async function kirim(isi, file) {
@@ -93,7 +109,7 @@
         const r = await api('wStart', { ...klien(), nama: $('.nama').value, email: $('.email').value, isi });
         chat = { convId: r.convId, token: r.token }; simpan(); $('.identitas').hidden = true; versi = ''; render(r.pesan);
       } else render((await api('wSend', { convId: chat.convId, token: chat.token, isi, file })).pesan);
-      $('textarea').value = ''; $('textarea').style.height = ''; diam = 0;
+      $('textarea').value = ''; $('textarea').style.height = ''; diam = 0; aktifTs = Date.now(); rtAtur();
     } catch (e) { $('.galat').textContent = e.message; }
     sibuk = false; $('.kirim').disabled = false; poll();
   }

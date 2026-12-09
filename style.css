@@ -174,3 +174,5 @@ pre{background:var(--card2);border:1px solid var(--bd);padding:12px;border-radiu
 .atau{display:flex;align-items:center;gap:10px;margin:16px 0 12px;color:var(--mu);font-size:12px}.atau:before,.atau:after{content:"";flex:1;height:1px;background:var(--bd)}
 #gbtn{display:flex;justify-content:center;min-height:44px}#gbtn .gbtn{width:100%;border-radius:99px;background:#fff;color:#1f1f1f;border-color:#dadce0;font-weight:600}#gbtn .gbtn:hover{background:#f1f3f4}
 #gl #gbtn{justify-content:flex-start}#gl .gbtn{width:auto;padding:6px 18px}
+
+.rtdot{width:10px;height:10px;border-radius:50%;margin:0 auto 12px;display:block;background:#71717a}.rtdot.on{background:var(--up);box-shadow:0 0 0 3px #22c55e33}

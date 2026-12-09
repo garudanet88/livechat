@@ -44,6 +44,7 @@ const rata = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
 /* ---------- state ---------- */
 let session = lc.get('lc_s'), user = null, data = {}, live = [], stats = [], presence = {}, pref = 'online', versi = '', halaman = 'dashboard', aktif = null, pesan = [], pesanStr = '';
 let timer, hbTimer, tab = 'semua', cari = '', liveSeries = [], liveTs = 0, rentang = 'live', rentangLap = 7, tabOto = 'bot', tabKontak = '', modeKirim = 'balas', acts = {}, statsStr = '', flagStats = false, riwayat = [], pwaPrompt = null;
+let es = null, rtOn = false;
 let tema = lc.get('lc_tema') || 'dark', suara = lc.get('lc_suara') !== '0';
 document.documentElement.dataset.tema = tema;
 
@@ -174,13 +175,13 @@ async function layarLogin() {
     }
   } catch (x) { /* login Google bersifat opsional */ }
 }
-function keluar() { session = null; user = null; data = {}; aktif = null; versi = ''; live = []; stats = []; lc.set('lc_s', null); tutupModal(); tutupPop(); layarLogin(); }
+function keluar() { stopRealtime(); session = null; user = null; data = {}; aktif = null; versi = ''; live = []; stats = []; lc.set('lc_s', null); tutupModal(); tutupPop(); layarLogin(); }
 async function masuk() {
   if (user.wajibGanti) return formPassword(true);
   pref = user.presensi || 'online';
   await sinkron(true); kerangka();
   if (!location.hash) location.hash = '#/' + (user.role === 'superadmin' ? 'tenant' : 'dashboard');
-  tampil(); jadwal(); heartbeat(); hbTimer = setInterval(heartbeat, 30000);
+  tampil(); jadwal(); heartbeat(); hbTimer = setInterval(heartbeat, 30000); mulaiRealtime();
 }
 const heartbeat = () => { if (session && user.role !== 'superadmin') api('hb', {}).catch(() => {}); };
 
@@ -215,7 +216,25 @@ function jadwal() {
     if (!session) return;
     try { const b = await sinkron(); await perbarui(b); } catch (e) { console.warn(e.message); }
     if (session) jadwal();
-  }, document.hidden ? 20000 : 4000);
+  }, rtOn ? (document.hidden ? 30000 : 10000) : (document.hidden ? 20000 : 4000));
+}
+/* ---------- realtime: Firebase hanya mengirim "ping", data tetap diambil lewat API ---------- */
+function tandaiRt() { const d = $('#rtdot'); if (!d) return; d.className = 'rtdot ' + (rtOn ? 'on' : 'off'); d.title = rtOn ? 'Realtime aktif' : 'Realtime tidak aktif (memakai polling)'; d.setAttribute('aria-label', d.title); }
+function stopRealtime() { if (es) es.close(); es = null; rtOn = false; tandaiRt(); }
+async function segera() { if (!session) return; try { const b = await sinkron(); await perbarui(b); } catch (e) { console.warn(e.message); } }
+async function mulaiRealtime() {
+  stopRealtime();
+  let c; try { c = await api('authConfig'); } catch (e) { return; }
+  if (!c.rt || !session || !window.EventSource) return;
+  const sumber = new EventSource(c.rt + '/p/' + encodeURIComponent(user.tenantId || 'super') + '.json');
+  es = sumber; let awal = true, terakhir, td;
+  sumber.onopen = () => { rtOn = true; tandaiRt(); clearTimeout(timer); jadwal(); };
+  sumber.onerror = () => { rtOn = false; tandaiRt(); };
+  const dapat = e => {
+    try { const v = JSON.parse(e.data).data; if (awal) { awal = false; terakhir = v; return; } if (v === terakhir) return; terakhir = v; } catch (x) { return; }
+    clearTimeout(td); td = setTimeout(segera, 100);
+  };
+  sumber.addEventListener('put', dapat); sumber.addEventListener('patch', dapat);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && session) { clearTimeout(timer); jadwal(); } });
 const sedangMengetik = () => { const a = document.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && $('main')?.contains(a); };
@@ -246,6 +265,7 @@ function kerangka() {
     <button class="rb" data-go="inbox" data-tip="Chat" aria-label="Chat">${ic('chat')}<i class="badge" data-b="chat" hidden></i></button>
     <button class="rb" id="bell" data-pop data-tip="Notifikasi" aria-label="Notifikasi">${ic('bell')}<i class="badge" data-b="chat" hidden></i></button>`}
     <span class="grow"></span>
+    <span id="rtdot" class="rtdot off" role="img" aria-label="Realtime tidak aktif (memakai polling)" title="Realtime tidak aktif (memakai polling)"></span>
     ${sa ? '' : `<button class="rb" id="bcari" data-tip="Cari (Ctrl+K)" aria-label="Cari">${ic('search')}</button>
     <button class="rb" id="bbantu" data-tip="Bantuan" aria-label="Bantuan">${ic('help')}</button>`}
     <button class="rb" id="bav" data-pop aria-label="Akun saya" style="width:40px;height:40px">${av(user.nama, '', sa ? '' : pref)}</button>
@@ -585,6 +605,7 @@ const HAL = {
     <section class="card pad"><h2>Login dengan Google</h2><div id="gl" style="margin-top:10px"><span class="mu s">Memuat…</span></div></section>
     ${sa ? sistemHtml() : ''}
     ${sa ? '' : `<section class="card pad"><h2>Perusahaan</h2><form id="cf" style="margin-top:10px"><p><b>${esc(t.nama)}</b><br><span class="mu s">Paket ${esc(t.paket)} · aktif sampai ${tgl(t.aktifSampai)} · maks. ${esc(t.maxWidget)} widget, ${esc(t.maxAgen)} user</span></p>${user.role === 'admin' ? `<label>Email notifikasi chat baru<input type="email" name="email" value="${esc(t.email)}" placeholder="nama@perusahaan.com"><span class="hint">Setiap chat baru dikirim ke email ini (ada kuota harian Google).</span></label><button class="p">Simpan</button>` : ''}</form></section>`}
+    <p class="mu s" style="grid-column:1/-1">Versi dashboard 4.0 (realtime, paket Internal, login Google)</p>
     </div>`;
     $('#pf').onsubmit = e => { e.preventDefault(); coba(async () => { await api('saveProfile', { nama: e.target.nama.value }); user.nama = e.target.nama.value; toast('Tersimpan'); }); };
     $('#pw').onclick = () => formPassword(false);
@@ -599,27 +620,28 @@ const HAL = {
 
   tenant(el) {
     const ts = data.tenants;
-    el.innerHTML = kepala('Perusahaan penyewa', `<button class="p" data-a="baru">${ic('plus', 's')} Tambah perusahaan</button>`) + `<div class="card tabel stack">${ts.length ? `<table><thead><tr><th>Nama</th><th>Paket</th><th>Aktif sampai</th><th>Batas</th><th>Status</th><th></th></tr></thead><tbody>${ts.map(t => { const exp = Number(t.aktifSampai) < Date.now(); return `<tr><td data-l="Nama"><b>${esc(t.nama)}</b><br><span class="mu s">${esc(t.email)}</span></td><td data-l="Paket">${esc(t.paket)}</td><td data-l="Aktif sampai">${tgl(t.aktifSampai)}</td><td data-l="Batas">${esc(t.maxWidget)} widget, ${esc(t.maxAgen)} user</td><td data-l="Status"><span class="chip ${exp || t.status !== 'aktif' ? 'bad' : 'ok'}">${exp ? 'kedaluwarsa' : esc(t.status)}</span></td><td><button data-a="edit" data-id="${esc(t.id)}">Kelola</button></td></tr>`; }).join('')}</tbody></table>` : kosong('Belum ada perusahaan.', 'tenant')}</div>`;
-    const f = t => {
-      const pk = data.pakets || [], p0 = pk.find(x => x.nama === t?.paket) || (t ? null : pk[0]);
-      const opsi = [...pk.map(x => [x.nama, `${x.nama} · ${x.maxWidget} widget, ${x.maxAgen} user, ${x.hari} hari · ${rupiah(x.harga)}`]), ['Custom', 'Custom (atur manual)']];
+    el.innerHTML = kepala('Perusahaan penyewa', `<button data-a="internal">${ic('globe', 's')} Pasang di web sendiri</button><button class="p" data-a="baru">${ic('plus', 's')} Tambah perusahaan</button>`) + `<div class="card tabel stack">${ts.length ? `<table><thead><tr><th>Nama</th><th>Paket</th><th>Aktif sampai</th><th>Batas</th><th>Status</th><th></th></tr></thead><tbody>${ts.map(t => { const exp = Number(t.aktifSampai) < Date.now(); return `<tr><td data-l="Nama"><b>${esc(t.nama)}</b><br><span class="mu s">${esc(t.email)}</span></td><td data-l="Paket">${esc(t.paket)}</td><td data-l="Aktif sampai">${tgl(t.aktifSampai)}</td><td data-l="Batas">${Number(t.maxWidget) >= 999 ? 'Tanpa batas' : esc(t.maxWidget) + ' widget, ' + esc(t.maxAgen) + ' user'}</td><td data-l="Status"><span class="chip ${exp || t.status !== 'aktif' ? 'bad' : 'ok'}">${exp ? 'kedaluwarsa' : esc(t.status)}</span></td><td><button data-a="edit" data-id="${esc(t.id)}">Kelola</button></td></tr>`; }).join('')}</tbody></table>` : kosong('Belum ada perusahaan.', 'tenant')}</div>`;
+    const f = (t, pre) => {
+      const pk = [...(data.pakets || []), INTERNAL], p0 = pk.find(x => x.nama === (pre?.paket || t?.paket)) || (t ? null : pk[0]);
+      const opsi = [...pk.map(x => [x.nama, x === INTERNAL ? 'Internal · web promosi sendiri (tanpa batas, 100 tahun)' : `${x.nama} · ${x.maxWidget} widget, ${x.maxAgen} user, ${x.hari} hari · ${rupiah(x.harga)}`]), ['Custom', 'Custom (atur manual)']];
       if (t && !opsi.some(o => o[0] === t.paket)) opsi.unshift([t.paket, t.paket + ' (paket lama)']);
       form(t ? 'Kelola perusahaan' : 'Tambah perusahaan', [
-        ['nama', 'Nama perusahaan', 'text', t?.nama], ['email', 'Email notifikasi', 'email', t?.email],
-        ['paket', 'Paket', 'pilih', t?.paket || p0?.nama || 'Custom', opsi, 'Memilih paket mengisi batas dan masa aktif otomatis. Anda masih bisa mengubahnya manual.'],
-        ['maxWidget', 'Maks. widget', 'number', t?.maxWidget || p0?.maxWidget || 2], ['maxAgen', 'Maks. user', 'number', t?.maxAgen || p0?.maxAgen || 3],
+        ['nama', 'Nama perusahaan', 'text', t?.nama || pre?.nama], ['email', 'Email notifikasi', 'email', t?.email],
+        ['paket', 'Paket', 'pilih', pre?.paket || t?.paket || p0?.nama || 'Custom', opsi, 'Memilih paket mengisi batas dan masa aktif otomatis. Anda masih bisa mengubahnya manual.'],
+        ['maxWidget', 'Maks. widget', 'number', pre ? p0.maxWidget : t?.maxWidget || p0?.maxWidget || 2], ['maxAgen', 'Maks. user', 'number', pre ? p0.maxAgen : t?.maxAgen || p0?.maxAgen || 3],
         ['tambahHari', t ? 'Perpanjang (hari)' : 'Masa aktif (hari)', 'number', t ? 0 : (p0?.hari || 30)], ['status', 'Status', 'pilih', t?.status || 'aktif', [['aktif', 'Aktif'], ['suspend', 'Suspend']]],
         ...(t ? [] : [['username', 'Username admin perusahaan'], ['password', 'Password awal (minimal 8 karakter)', 'password']])
       ], async d => { await api('saveTenant', { data: { ...d, id: t?.id } }); await segarkan(); tampil(true); toast('Tersimpan'); });
       const sel = $('#modal select[name=paket]');
       sel.onchange = () => { const p = pk.find(x => x.nama === sel.value); if (!p) return; const fm = sel.form; fm.elements.maxWidget.value = p.maxWidget; fm.elements.maxAgen.value = p.maxAgen; if (!t) fm.elements.tambahHari.value = p.hari; };
     };
-    acts.baru = () => f(); acts.edit = id => f(ts.find(t => t.id === id));
+    acts.internal = () => f(null, { paket: 'Internal', nama: 'Web promosi sendiri' }); acts.baru = () => f(); acts.edit = id => f(ts.find(t => t.id === id));
     bindActs(el);
   }
 };
 
 /* ---------- pengaturan: Google, sistem, paket ---------- */
+const INTERNAL = { nama: 'Internal', maxWidget: 999, maxAgen: 999, hari: 36500, harga: 0 };
 const rupiah = n => Number(n) ? 'Rp ' + Number(n).toLocaleString('id-ID') : 'Gratis';
 async function kartuGoogle(sa) {
   const el = $('#gl'); if (!el) return;
@@ -639,6 +661,8 @@ function sistemHtml() {
   return `<section class="card pad"><h2>Pengaturan sistem</h2><form id="sf" style="margin-top:10px">
     <label>Google Client ID<input name="googleClientId" value="${esc(st.googleClientId)}" placeholder="1234567890-abc.apps.googleusercontent.com" autocomplete="off" spellcheck="false"><span class="hint">Google Cloud Console &gt; APIs &amp; Services &gt; Credentials &gt; Create OAuth client ID &gt; Web application. Tambahkan <b>${esc(location.origin)}</b> pada Authorized JavaScript origins.</span></label>
     <label class="cek"><input type="checkbox" name="googleLogin" ${st.googleLogin ? 'checked' : ''}>Aktifkan tombol "Masuk dengan Google" di halaman login</label>
+    <label>Firebase Database URL (realtime)<input name="firebaseUrl" value="${esc(st.firebaseUrl)}" placeholder="https://nama-default-rtdb.asia-southeast1.firebasedatabase.app" autocomplete="off" spellcheck="false"><span class="hint">Opsional. Tanpa ini, dashboard dan widget memakai polling (jeda 4 detik). Panduan ada di Docs bagian Realtime.</span></label>
+    <label>Firebase Database secret<span class="pw"><input name="firebaseSecret" type="password" autocomplete="new-password" placeholder="${st.adaRahasia ? 'Tersimpan. Kosongkan jika tidak diubah.' : 'Firebase Console > Project settings > Service accounts > Database secrets'}">${tombolMata()}</span><span class="hint">Hanya dipakai server Apps Script untuk mengirim ping. Tidak pernah dikirim ke browser.</span></label>
     <button class="p">Simpan</button></form></section>
   <section class="card pad" style="grid-column:1/-1"><div class="row between"><h2>Paket langganan</h2><button id="pkb">${ic('plus', 's')} Tambah paket</button></div>
     <div class="tabel" style="margin-top:10px"><table><thead><tr><th>Paket</th><th>Widget</th><th>User</th><th>Masa aktif</th><th>Harga</th><th></th></tr></thead><tbody>${pk.map((p, i) => `<tr><td data-l="Paket"><b>${esc(p.nama)}</b></td><td data-l="Widget">${esc(p.maxWidget)}</td><td data-l="User">${esc(p.maxAgen)}</td><td data-l="Masa aktif">${esc(p.hari)} hari</td><td data-l="Harga">${rupiah(p.harga)}</td><td><div class="row"><button data-pk="${i}">Ubah</button><button class="d" data-pd="${i}" aria-label="Hapus paket ${esc(p.nama)}">${ic('trash', 's')}</button></div></td></tr>`).join('')}</tbody></table></div>
@@ -646,7 +670,7 @@ function sistemHtml() {
 }
 function bindSistem(el) {
   const pk = data.pakets || [], kirim = async arr => { await api('savePaket', { daftar: arr }); await segarkan(); tampil(true); toast('Paket tersimpan'); };
-  $('#sf').onsubmit = e => { e.preventDefault(); coba(async () => { await api('saveSetting', { googleClientId: e.target.googleClientId.value, googleLogin: e.target.googleLogin.checked }); await segarkan(); toast('Tersimpan'); kartuGoogle(true); }); };
+  $('#sf').onsubmit = e => { e.preventDefault(); coba(async () => { await api('saveSetting', { googleClientId: e.target.googleClientId.value, googleLogin: e.target.googleLogin.checked, firebaseUrl: e.target.firebaseUrl.value, firebaseSecret: e.target.firebaseSecret.value }); await segarkan(); toast('Tersimpan'); kartuGoogle(true); mulaiRealtime(); }); };
   const fp = (p, i) => form(p ? 'Ubah paket' : 'Tambah paket', [['nama', 'Nama paket', 'text', p?.nama], ['maxWidget', 'Maks. widget', 'number', p?.maxWidget ?? 2], ['maxAgen', 'Maks. user', 'number', p?.maxAgen ?? 3], ['hari', 'Masa aktif (hari)', 'number', p?.hari ?? 30], ['harga', 'Harga (Rp, 0 = gratis)', 'number', p?.harga ?? 0]],
     d => { const a = pk.map(x => ({ ...x })); if (p) a[i] = { ...a[i], ...d }; else a.push(d); return kirim(a); });
   $('#pkb').onclick = () => fp();

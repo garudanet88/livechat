@@ -31,7 +31,7 @@
     Session: { getScriptTimeZone: () => 'local' },
     MailApp: { sendEmail() {} }, ContentService: {},
     /* tiruan verifikasi token Google: kredensial demo berbentuk "demo:email" */
-    UrlFetchApp: { fetch: url => { const c = decodeURIComponent(String(url).split('id_token=')[1] || ''), ok = /^demo:[^@\s]+@[^@\s]+$/.test(c); return { getResponseCode: () => ok ? 200 : 400, getContentText: () => JSON.stringify(ok ? { aud: 'demo.apps.googleusercontent.com', email: c.slice(5), email_verified: 'true', exp: String(Date.now() / 1000 + 3600) } : { error: 'invalid_token' }) }; } },
+    UrlFetchApp: { fetchAll: rs => { /* ditunda sebentar agar data preview sudah tersimpan sebelum klien lain mengambilnya */ setTimeout(() => rs.forEach(r => fetch(r.url, { method: String(r.method || 'get').toUpperCase(), headers: r.contentType ? { 'Content-Type': r.contentType } : {}, body: r.payload }).catch(() => {})), 80); return rs.map(() => ({ getResponseCode: () => 200, getContentText: () => '' })); }, fetch: url => { const c = decodeURIComponent(String(url).split('id_token=')[1] || ''), ok = /^demo:[^@\s]+@[^@\s]+$/.test(c); return { getResponseCode: () => ok ? 200 : 400, getContentText: () => JSON.stringify(ok ? { aud: 'demo.apps.googleusercontent.com', email: c.slice(5), email_verified: 'true', exp: String(Date.now() / 1000 + 3600) } : { error: 'invalid_token' }) }; } },
     Utilities: {
       getUuid: () => crypto.randomUUID(),
       DigestAlgorithm: { SHA_256: 1 },
