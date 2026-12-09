@@ -22,6 +22,7 @@ const ICON = {
   copy: 'M9 9h11v11H9zM5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1', menu: 'M3 12h18M3 6h18M3 18h18', star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3-6.2 3.3 1.2-6.8-5-4.9 6.9-1z',
   tenant: 'M4 21V3h11v18M15 9h5v12M8 7h3M8 11h3M8 15h3', lock: 'M6 10V7a6 6 0 0112 0v3M5 10h14v11H5z', mega: 'M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1zM15 9a4 4 0 010 6M18 6a8 8 0 010 12',
   bot: 'M5 8h14v11H5zM12 8V4M9 13h.01M15 13h.01', user: 'M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 11a4 4 0 100-8 4 4 0 000 8z', back: 'M19 12H5M12 19l-7-7 7-7',
+  eyeoff: 'M3 3l18 18M10.6 10.6a3 3 0 004.2 4.2M9.9 4.2A10 10 0 0112 4c6 0 10 8 10 8a17 17 0 01-3.2 4.2M6.6 6.6A17 17 0 002 12s4 8 10 8a10 10 0 005.4-1.6', refresh: 'M23 4v6h-6M1 20v-6h6M3.5 9a9 9 0 0114.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0020.5 15',
   msg: 'M4 4h16v16H4zM4 6l8 7 8-7', userplus: 'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8zM19 8v6M22 11h-6'
 };
 const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
@@ -91,6 +92,30 @@ document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && user) { e.preventDefault(); cariModal(); }
 });
 
+/* ---------- lihat/sembunyikan password ---------- */
+const tombolMata = () => `<button type="button" class="eye g" data-eye aria-label="Tampilkan password" aria-pressed="false">${ic('eye', 's')}</button>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-eye]'); if (!b) return;
+  const i = b.parentElement.querySelector('input'), tampil = i.type === 'password';
+  i.type = tampil ? 'text' : 'password'; b.innerHTML = ic(tampil ? 'eyeoff' : 'eye', 's');
+  b.setAttribute('aria-label', tampil ? 'Sembunyikan password' : 'Tampilkan password'); b.setAttribute('aria-pressed', String(tampil));
+});
+
+/* ---------- login Google ---------- */
+const GLOGO = '<svg class="ic s" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 010-9.4l-7.9-6.1a24 24 0 000 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
+async function tombolGoogle(el, cfg, teks, onCred) {
+  if (IS_PREVIEW) {
+    el.innerHTML = `<button type="button" class="gbtn">${GLOGO} ${esc(teks)} (demo)</button>`;
+    el.firstChild.onclick = () => form('Demo Google', [['email', 'Email Google (mode demo)', 'email', 'owner@example.com', null, 'Di server asli, jendela pilih akun Google yang muncul.']], d => onCred('demo:' + d.email.trim()), { ok: 'Lanjutkan' });
+    return;
+  }
+  try {
+    if (!window.google?.accounts?.id) await muat('https://accounts.google.com/gsi/client');
+    google.accounts.id.initialize({ client_id: cfg.googleClientId, callback: r => onCred(r.credential), ux_mode: 'popup' });
+    google.accounts.id.renderButton(el, { theme: tema === 'dark' ? 'filled_black' : 'outline', size: 'large', shape: 'pill', text: teks.startsWith('Masuk') ? 'signin_with' : 'continue_with', width: Math.min(320, el.clientWidth || 320), locale: 'id' });
+  } catch (e) { el.innerHTML = '<span class="mu s">Tombol Google tidak dapat dimuat. Periksa koneksi atau pemblokir iklan.</span>'; }
+}
+
 /* ---------- form ---------- */
 function fieldHtml([n, l, t = 'text', v = '', opt, hint]) {
   const h = hint ? `<span class="hint">${hint}</span>` : '';
@@ -98,6 +123,7 @@ function fieldHtml([n, l, t = 'text', v = '', opt, hint]) {
   if (t === 'area') return `<label>${l}<textarea name="${n}" rows="3">${esc(v)}</textarea>${h}</label>`;
   if (t === 'pilih') return `<label>${l}<select name="${n}">${opt.map(([k, x]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>${h}</label>`;
   if (t === 'multi') { const a = String(v || '').split(','); return `<fieldset style="border:0;padding:0;margin:0 0 12px"><legend class="b s" style="padding:0;margin-bottom:6px">${l}</legend>${opt.length ? opt.map(([k, x]) => `<label class="cek"><input type="checkbox" name="${n}" value="${esc(k)}" ${a.includes(k) ? 'checked' : ''}>${esc(x)}</label>`).join('') : '<span class="mu s">Belum ada pilihan.</span>'}${h}</fieldset>`; }
+  if (t === 'password') return `<label>${l}<span class="pw"><input name="${n}" type="password" value="${esc(v)}" autocomplete="new-password">${tombolMata()}</span>${h}</label>`;
   return `<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" ${t === 'number' ? 'inputmode="numeric"' : ''}>${h}</label>`;
 }
 function ambilForm(f, fields) {
@@ -124,21 +150,29 @@ function formPassword(wajib) {
 async function layarLogin() {
   clearTimeout(timer); clearInterval(hbTimer);
   $('#app').innerHTML = `<div class="login"><div class="card"><div class="logo">${ic('chat', 'l')}</div><h1 style="text-align:center;margin-bottom:16px">Masuk ke LiveChat</h1><form>
-  <label>Username<input name="username" autocomplete="username" required></label>
-  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-  <label><span id="soal">Captcha</span><input name="captcha" inputmode="numeric" required autocomplete="off"></label>
+  <label>Username<input name="username" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
+  <label>Password<span class="pw"><input name="password" type="password" autocomplete="current-password" required>${tombolMata()}</span></label>
+  <label><span class="between row" style="margin-bottom:0"><span id="soal">Captcha</span><button type="button" class="g tk" id="rc">${ic('refresh', 's')} Ganti soal</button></span><input name="captcha" inputmode="numeric" required autocomplete="off" placeholder="Jawaban"></label>
   <button class="p">Masuk</button></form>
-  ${IS_PREVIEW ? '<p class="mu s">Mode preview. Super admin: admin / admin123. Admin perusahaan: owner / admin123. Agen: peserta / peserta123. <a href="demo.html" target="_blank" rel="noopener">Buka demo widget</a></p>' : ''}</div></div>`;
+  <div id="gwrap" hidden><div class="atau"><span>atau</span></div><div id="gbtn"></div></div>
+  ${IS_PREVIEW ? '<p class="mu s">Mode preview. Super admin: admin / admin123. Admin perusahaan: owner / admin123 (tautan Google demo: owner@example.com). Agen: peserta / peserta123. <a href="demo.html" target="_blank" rel="noopener">Buka demo widget</a></p>' : ''}</div></div>`;
   let cp;
   const baru = () => coba(async () => { cp = await api('captcha'); $('#soal').textContent = 'Berapa ' + cp.soal + '?'; });
   await baru();
+  $('#rc').onclick = () => { $('[name=captcha]').value = ''; baru(); };
+  const sukses = async r => { session = r.session; lc.set('lc_s', session); user = r.user; await masuk(); };
   $('form').onsubmit = async e => {
-    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), btn = $('button', e.target); btn.disabled = true;
-    try {
-      const r = await api('login', { ...f, captchaId: cp.id });
-      session = r.session; lc.set('lc_s', session); user = r.user; await masuk();
-    } catch (x) { toast(x.message); btn.disabled = false; e.target.captcha.value = ''; baru(); }
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), btn = $('.p', e.target); btn.disabled = true;
+    try { await sukses(await api('login', { ...f, captchaId: cp.id })); }
+    catch (x) { toast(x.message); btn.disabled = false; e.target.captcha.value = ''; baru(); }
   };
+  try {
+    const c = await api('authConfig');
+    if (c.google && $('#gwrap')) {
+      $('#gwrap').hidden = false;
+      await tombolGoogle($('#gbtn'), c, 'Masuk dengan Google', cred => coba(async () => sukses(await api('loginGoogle', { credential: cred }))));
+    }
+  } catch (x) { /* login Google bersifat opsional */ }
 }
 function keluar() { session = null; user = null; data = {}; aktif = null; versi = ''; live = []; stats = []; lc.set('lc_s', null); tutupModal(); tutupPop(); layarLogin(); }
 async function masuk() {
@@ -548,6 +582,8 @@ const HAL = {
     <section class="card pad"><h2>Profil</h2><form id="pf" style="margin-top:10px"><label>Nama<input name="nama" value="${esc(user.nama)}" required></label><p class="mu s">Username: ${esc(user.username)} · Peran: ${esc(user.role)}</p><div class="row"><button class="p">Simpan</button><button type="button" id="pw">${ic('lock', 's')} Ganti password</button></div></form></section>
     <section class="card pad"><h2>Tampilan & notifikasi</h2><div style="margin-top:10px"><div class="row mb"><span>Tema</span><div class="seg"><button data-t="dark" class="${tema === 'dark' ? 'on' : ''}">${ic('moon', 's')} Gelap</button><button data-t="light" class="${tema === 'light' ? 'on' : ''}">${ic('sun', 's')} Terang</button></div></div>
     <label class="cek"><input type="checkbox" id="snd" ${suara ? 'checked' : ''}>Bunyi saat ada pesan baru</label><div class="row"><button id="ntf">${ic('bell', 's')} Aktifkan notifikasi desktop</button><button id="pwa">${ic('phone', 's')} Pasang aplikasi</button></div></div></section>
+    <section class="card pad"><h2>Login dengan Google</h2><div id="gl" style="margin-top:10px"><span class="mu s">Memuat…</span></div></section>
+    ${sa ? sistemHtml() : ''}
     ${sa ? '' : `<section class="card pad"><h2>Perusahaan</h2><form id="cf" style="margin-top:10px"><p><b>${esc(t.nama)}</b><br><span class="mu s">Paket ${esc(t.paket)} · aktif sampai ${tgl(t.aktifSampai)} · maks. ${esc(t.maxWidget)} widget, ${esc(t.maxAgen)} user</span></p>${user.role === 'admin' ? `<label>Email notifikasi chat baru<input type="email" name="email" value="${esc(t.email)}" placeholder="nama@perusahaan.com"><span class="hint">Setiap chat baru dikirim ke email ini (ada kuota harian Google).</span></label><button class="p">Simpan</button>` : ''}</form></section>`}
     </div>`;
     $('#pf').onsubmit = e => { e.preventDefault(); coba(async () => { await api('saveProfile', { nama: e.target.nama.value }); user.nama = e.target.nama.value; toast('Tersimpan'); }); };
@@ -556,22 +592,67 @@ const HAL = {
     $('#snd').onchange = e => { suara = e.target.checked; lc.set('lc_suara', suara ? '1' : '0'); if (suara) bunyi(); };
     $('#ntf').onclick = () => window.Notification ? Notification.requestPermission().then(p => toast(p === 'granted' ? 'Notifikasi aktif' : 'Notifikasi tidak diizinkan')) : toast('Browser tidak mendukung notifikasi');
     $('#pwa').onclick = infoPwa;
+    kartuGoogle(sa);
+    if (sa) bindSistem(el);
     if ($('#cf')) $('#cf').onsubmit = e => { e.preventDefault(); if (user.role !== 'admin') return; coba(async () => { await api('saveCompany', { email: e.target.email.value }); await segarkan(); toast('Tersimpan'); }); };
   },
 
   tenant(el) {
     const ts = data.tenants;
     el.innerHTML = kepala('Perusahaan penyewa', `<button class="p" data-a="baru">${ic('plus', 's')} Tambah perusahaan</button>`) + `<div class="card tabel stack">${ts.length ? `<table><thead><tr><th>Nama</th><th>Paket</th><th>Aktif sampai</th><th>Batas</th><th>Status</th><th></th></tr></thead><tbody>${ts.map(t => { const exp = Number(t.aktifSampai) < Date.now(); return `<tr><td data-l="Nama"><b>${esc(t.nama)}</b><br><span class="mu s">${esc(t.email)}</span></td><td data-l="Paket">${esc(t.paket)}</td><td data-l="Aktif sampai">${tgl(t.aktifSampai)}</td><td data-l="Batas">${esc(t.maxWidget)} widget, ${esc(t.maxAgen)} user</td><td data-l="Status"><span class="chip ${exp || t.status !== 'aktif' ? 'bad' : 'ok'}">${exp ? 'kedaluwarsa' : esc(t.status)}</span></td><td><button data-a="edit" data-id="${esc(t.id)}">Kelola</button></td></tr>`; }).join('')}</tbody></table>` : kosong('Belum ada perusahaan.', 'tenant')}</div>`;
-    const f = t => form(t ? 'Kelola perusahaan' : 'Tambah perusahaan', [
-      ['nama', 'Nama perusahaan', 'text', t?.nama], ['email', 'Email notifikasi', 'email', t?.email], ['paket', 'Paket', 'text', t?.paket || 'Basic'],
-      ['maxWidget', 'Maks. widget', 'number', t?.maxWidget || 2], ['maxAgen', 'Maks. user', 'number', t?.maxAgen || 3],
-      ['tambahHari', t ? 'Perpanjang (hari)' : 'Masa aktif (hari)', 'number', t ? 0 : 30], ['status', 'Status', 'pilih', t?.status || 'aktif', [['aktif', 'Aktif'], ['suspend', 'Suspend']]],
-      ...(t ? [] : [['username', 'Username admin perusahaan'], ['password', 'Password awal (minimal 8 karakter)', 'password']])
-    ], async d => { await api('saveTenant', { data: { ...d, id: t?.id } }); await segarkan(); tampil(true); toast('Tersimpan'); });
+    const f = t => {
+      const pk = data.pakets || [], p0 = pk.find(x => x.nama === t?.paket) || (t ? null : pk[0]);
+      const opsi = [...pk.map(x => [x.nama, `${x.nama} · ${x.maxWidget} widget, ${x.maxAgen} user, ${x.hari} hari · ${rupiah(x.harga)}`]), ['Custom', 'Custom (atur manual)']];
+      if (t && !opsi.some(o => o[0] === t.paket)) opsi.unshift([t.paket, t.paket + ' (paket lama)']);
+      form(t ? 'Kelola perusahaan' : 'Tambah perusahaan', [
+        ['nama', 'Nama perusahaan', 'text', t?.nama], ['email', 'Email notifikasi', 'email', t?.email],
+        ['paket', 'Paket', 'pilih', t?.paket || p0?.nama || 'Custom', opsi, 'Memilih paket mengisi batas dan masa aktif otomatis. Anda masih bisa mengubahnya manual.'],
+        ['maxWidget', 'Maks. widget', 'number', t?.maxWidget || p0?.maxWidget || 2], ['maxAgen', 'Maks. user', 'number', t?.maxAgen || p0?.maxAgen || 3],
+        ['tambahHari', t ? 'Perpanjang (hari)' : 'Masa aktif (hari)', 'number', t ? 0 : (p0?.hari || 30)], ['status', 'Status', 'pilih', t?.status || 'aktif', [['aktif', 'Aktif'], ['suspend', 'Suspend']]],
+        ...(t ? [] : [['username', 'Username admin perusahaan'], ['password', 'Password awal (minimal 8 karakter)', 'password']])
+      ], async d => { await api('saveTenant', { data: { ...d, id: t?.id } }); await segarkan(); tampil(true); toast('Tersimpan'); });
+      const sel = $('#modal select[name=paket]');
+      sel.onchange = () => { const p = pk.find(x => x.nama === sel.value); if (!p) return; const fm = sel.form; fm.elements.maxWidget.value = p.maxWidget; fm.elements.maxAgen.value = p.maxAgen; if (!t) fm.elements.tambahHari.value = p.hari; };
+    };
     acts.baru = () => f(); acts.edit = id => f(ts.find(t => t.id === id));
     bindActs(el);
   }
 };
+
+/* ---------- pengaturan: Google, sistem, paket ---------- */
+const rupiah = n => Number(n) ? 'Rp ' + Number(n).toLocaleString('id-ID') : 'Gratis';
+async function kartuGoogle(sa) {
+  const el = $('#gl'); if (!el) return;
+  let c; try { c = await api('authConfig'); } catch (e) { el.innerHTML = '<span class="mu s">Gagal memuat pengaturan.</span>'; return; }
+  if (!$('#gl')) return;
+  if (!c.google) { el.innerHTML = `<p class="mu s">Login Google belum diaktifkan. ${sa ? 'Isi Client ID Google pada kartu Pengaturan sistem di bawah.' : 'Hubungi super admin.'}</p>`; return; }
+  if (user.email) {
+    el.innerHTML = `<p>${GLOGO} <b>${esc(user.email)}</b> <span class="chip ok">tertaut</span></p><p class="mu s">Anda dapat masuk dengan tombol Google di halaman login.</p><button id="gu" class="d">Lepas tautan</button>`;
+    $('#gu').onclick = async () => { if (await tanya('Lepas tautan akun Google? Anda tetap bisa masuk dengan username dan password.', 'Lepas')) coba(async () => { await api('unlinkGoogle'); user.email = ''; toast('Tautan dilepas'); kartuGoogle(sa); }); };
+  } else {
+    el.innerHTML = '<p class="mu s" style="margin-top:0">Tautkan akun Google agar bisa masuk tanpa mengetik password. Hanya email yang terverifikasi Google yang diterima.</p><div id="gbtn"></div>';
+    tombolGoogle($('#gbtn'), c, 'Tautkan akun Google', cred => coba(async () => { user.email = await api('linkGoogle', { credential: cred }); toast('Akun Google tertaut'); kartuGoogle(sa); }));
+  }
+}
+function sistemHtml() {
+  const st = data.setting || {}, pk = data.pakets || [];
+  return `<section class="card pad"><h2>Pengaturan sistem</h2><form id="sf" style="margin-top:10px">
+    <label>Google Client ID<input name="googleClientId" value="${esc(st.googleClientId)}" placeholder="1234567890-abc.apps.googleusercontent.com" autocomplete="off" spellcheck="false"><span class="hint">Google Cloud Console &gt; APIs &amp; Services &gt; Credentials &gt; Create OAuth client ID &gt; Web application. Tambahkan <b>${esc(location.origin)}</b> pada Authorized JavaScript origins.</span></label>
+    <label class="cek"><input type="checkbox" name="googleLogin" ${st.googleLogin ? 'checked' : ''}>Aktifkan tombol "Masuk dengan Google" di halaman login</label>
+    <button class="p">Simpan</button></form></section>
+  <section class="card pad" style="grid-column:1/-1"><div class="row between"><h2>Paket langganan</h2><button id="pkb">${ic('plus', 's')} Tambah paket</button></div>
+    <div class="tabel" style="margin-top:10px"><table><thead><tr><th>Paket</th><th>Widget</th><th>User</th><th>Masa aktif</th><th>Harga</th><th></th></tr></thead><tbody>${pk.map((p, i) => `<tr><td data-l="Paket"><b>${esc(p.nama)}</b></td><td data-l="Widget">${esc(p.maxWidget)}</td><td data-l="User">${esc(p.maxAgen)}</td><td data-l="Masa aktif">${esc(p.hari)} hari</td><td data-l="Harga">${rupiah(p.harga)}</td><td><div class="row"><button data-pk="${i}">Ubah</button><button class="d" data-pd="${i}" aria-label="Hapus paket ${esc(p.nama)}">${ic('trash', 's')}</button></div></td></tr>`).join('')}</tbody></table></div>
+    <p class="mu s">Paket ini muncul sebagai pilihan dropdown saat menambah atau mengelola perusahaan. Mengubah paket tidak mengubah perusahaan yang sudah ada.</p></section>`;
+}
+function bindSistem(el) {
+  const pk = data.pakets || [], kirim = async arr => { await api('savePaket', { daftar: arr }); await segarkan(); tampil(true); toast('Paket tersimpan'); };
+  $('#sf').onsubmit = e => { e.preventDefault(); coba(async () => { await api('saveSetting', { googleClientId: e.target.googleClientId.value, googleLogin: e.target.googleLogin.checked }); await segarkan(); toast('Tersimpan'); kartuGoogle(true); }); };
+  const fp = (p, i) => form(p ? 'Ubah paket' : 'Tambah paket', [['nama', 'Nama paket', 'text', p?.nama], ['maxWidget', 'Maks. widget', 'number', p?.maxWidget ?? 2], ['maxAgen', 'Maks. user', 'number', p?.maxAgen ?? 3], ['hari', 'Masa aktif (hari)', 'number', p?.hari ?? 30], ['harga', 'Harga (Rp, 0 = gratis)', 'number', p?.harga ?? 0]],
+    d => { const a = pk.map(x => ({ ...x })); if (p) a[i] = { ...a[i], ...d }; else a.push(d); return kirim(a); });
+  $('#pkb').onclick = () => fp();
+  $$('[data-pk]', el).forEach(b => b.onclick = () => fp(pk[b.dataset.pk], Number(b.dataset.pk)));
+  $$('[data-pd]', el).forEach(b => b.onclick = async () => { if (pk.length < 2) return toast('Minimal harus ada satu paket.'); if (await tanya('Hapus paket ' + pk[b.dataset.pd].nama + '?', 'Hapus')) coba(() => kirim(pk.filter((_, i) => i !== Number(b.dataset.pd)))); });
+}
 
 /* ---------- inbox ---------- */
 async function muatPesan() { if (aktif) pesan = await api('messages', { convId: aktif }); }

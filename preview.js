@@ -1,6 +1,6 @@
 /* Mode preview: menjalankan Code.gs ASLI di browser dengan tiruan layanan Google (data tersimpan di localStorage). */
 (function () {
-  const KEY = 'lc_preview_v2';
+  const KEY = 'lc_preview_v3';
   let db;
   const baca = () => { try { return JSON.parse(localStorage.getItem(KEY)) || db; } catch (e) { return db; } };
   const tulis = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
@@ -30,6 +30,8 @@
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Session: { getScriptTimeZone: () => 'local' },
     MailApp: { sendEmail() {} }, ContentService: {},
+    /* tiruan verifikasi token Google: kredensial demo berbentuk "demo:email" */
+    UrlFetchApp: { fetch: url => { const c = decodeURIComponent(String(url).split('id_token=')[1] || ''), ok = /^demo:[^@\s]+@[^@\s]+$/.test(c); return { getResponseCode: () => ok ? 200 : 400, getContentText: () => JSON.stringify(ok ? { aud: 'demo.apps.googleusercontent.com', email: c.slice(5), email_verified: 'true', exp: String(Date.now() / 1000 + 3600) } : { error: 'invalid_token' }) }; } },
     Utilities: {
       getUuid: () => crypto.randomUUID(),
       DigestAlgorithm: { SHA_256: 1 },
@@ -46,7 +48,7 @@
   const base = new URL('.', document.currentScript.src).href;
   const siap = fetch(base + 'Code.gs').then(r => r.text()).then(code => {
     const names = Object.keys(env);
-    const api = new Function(...names, code + '\nreturn {setupDatabase, route_, buatUser_, insert_, now_};')(...names.map(n => env[n]));
+    const api = new Function(...names, code + '\nreturn {setupDatabase, route_, buatUser_, insert_, save_, now_};')(...names.map(n => env[n]));
     db = { s: {}, p: {}, c: {} };
     const lama = baca();
     if (lama && lama.s.Users) db = lama; else { seed(api); tulis(); }
@@ -57,7 +59,9 @@
     db.s.Users[1][9] = '';
     const H = 36e5, D = 864e5, t = Date.now(), I = api.insert_;
     I('Tenants', { id: 'T1', nama: 'Toko Contoh', email: '', paket: 'Pro', aktifSampai: String(t + 90 * D), status: 'aktif', maxWidget: '5', maxAgen: '10', dibuat: String(t) });
+    db.p.SETTING = JSON.stringify({ googleClientId: 'demo.apps.googleusercontent.com', googleLogin: true });
     const owner = api.buatUser_('T1', 'owner', 'admin123', 'Owner Toko', 'admin');
+    owner.email = 'owner@example.com'; api.save_('Users', owner);
     const rina = api.buatUser_('T1', 'peserta', 'peserta123', 'Rina Agen', 'agen');
     const dewi = api.buatUser_('T1', 'dewi', 'admin123', 'Dewi Support', 'agen');
     I('Widgets', { id: 'WDEMO', tenantId: 'T1', nama: 'CS Toko Contoh', warna: '#15803d', posisi: 'kanan', sapaan: 'Halo! Ada yang bisa kami bantu?', pesanOffline: 'Kami sedang offline, tinggalkan pesan dan email Anda.', jamBuka: '00:00', jamTutup: '23:59', hari: '0,1,2,3,4,5,6', domain: '', aktif: '1', judul: 'Chat dengan kami', prechat: 'opsional', lampiran: '1', modeOnline: 'jadwal', pelacakan: '1' });
